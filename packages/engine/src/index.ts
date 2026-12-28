@@ -1,4 +1,5 @@
 export * from './core';
 export * from './import-jpk';
+export * from './control';
 export { ENGINE_VERSION, handleRequest } from './protocol';
 export type { EngineRequest, EngineResponse, ErrorResponse, PingRequest, PongResponse } from './protocol';
