@@ -162,9 +162,9 @@
   "pdf": "dok_021.pdf",
   "ledgerNetGr": 13861578,
   "documentNetGr": 13861578,
-  "exception": null,
-  "status": "Zgodna",
-  "note": "Pułapka: inny zapis numeru w księgach (fs 2-04-2026)",
+  "exception": "Numer dokumentu",
+  "status": "Różnica",
+  "note": "Inny zapis numeru w księgach (fs 2-04-2026) niż na fakturze (FS/2/04/2026). System wskazuje fakturę, a niezgodność wyjaśnia biegły",
   "effectGr": 0,
   "unexplainedGr": 0
  },

@@ -46,11 +46,13 @@ describe('core on the test data set', () => {
     }
   });
 
-  it('AC-2: T13 ledger number "fs 2-04-2026" matches its invoice', () => {
+  it('AC-2: T13 ledger number "fs 2-04-2026" finds its invoice but does not match it', () => {
     const t13 = cases.find((c) => c.id === 'T13');
     const invoice = documents.find((d) => d.pdf === t13?.pdf);
     expect(t13?.ledgerDocNo).toBe('fs 2-04-2026');
-    expect(sameDocumentNumber(t13?.ledgerDocNo ?? '', invoice?.number ?? '')).toBe(true);
+    expect(sameDocumentNumber(t13?.ledgerDocNo ?? '', invoice?.number ?? '')).toBe(false);
+    expect(documentNumberKey(t13?.ledgerDocNo ?? '')).toBe(documentNumberKey(invoice?.number ?? ''));
+    expect(t13).toMatchObject({ status: 'Różnica', exception: 'Numer dokumentu' });
   });
 
   it('AC-2: invoice numbers in the set keep distinct keys', () => {

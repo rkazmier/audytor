@@ -15,7 +15,8 @@ Liczby pochodzą z `test-data/expected/`.
 
 ### Podstawy
 - **AC-1**: Kwoty są w groszach jako liczby całkowite; `1 234,56`, `(1 234,56)`, `-1234.56` i liczba z Excela dają ten sam zapis; wartość nieczytelna to błąd, nie zero.
-- **AC-2**: Numer dokumentu: wielkie litery, separatory zamienione na `/`, bez zer wiodących w członach. `fs 2-04-2026` = `FS/2/04/2026`, ale `FS/1/12/2026` ≠ `FS/11/2/2026`.
+- **AC-2**: Numery dokumentów są zgodne tylko przy identycznym zapisie; pomijane są jedynie spacje na początku i końcu. `fs 2-04-2026` ≠ `FS/2/04/2026`, `FS/2/4/2026` ≠ `FS/2/04/2026`.
+  Do wskazania faktury służy osobny klucz wyszukiwania (wielkie litery, separatory jako `/`, bez zer wiodących), który nie rozstrzyga o zgodności. `FS/1/12/2026` i `FS/11/2/2026` mają różne klucze.
 
 ### Import
 - **AC-3**: `JPK_KR_2026.xml` daje 226 zapisów i 585 wierszy, 16 426 347,12 zł po obu stronach.
@@ -45,12 +46,12 @@ Liczby pochodzą z `test-data/expected/`.
 - **AC-21**: Każde pole ma stronę i położenie. Pole nieznalezione albo niejednoznaczne jest puste z powodem i można je wpisać ręcznie; wpis ręczny jest oznaczony.
 
 ### Porównanie
-- **AC-22**: Dopasowanie: numer KSeF, potem numer dokumentu. Kwota, data i kontrahent rozstrzygają tylko niejednoznaczność; samo ich podobieństwo daje najwyżej podpowiedź, nie dopasowanie.
+- **AC-22**: Dopasowanie: numer KSeF, potem klucz wyszukiwania numeru dokumentu (AC-2). Jeśli zapis numeru różni się od faktury, faktura jest wskazana, a pozycja ma wyjątek „numer dokumentu” z oboma zapisami obok siebie. Wyjaśnia ją biegły; system nie przyjmuje, że to ta sama faktura. Kwota, data i kontrahent rozstrzygają tylko niejednoznaczność; samo ich podobieństwo daje najwyżej podpowiedź, nie dopasowanie.
 - **AC-23**: Miesiąc i rok księgowania porównuje się z datą sprzedaży, a gdy jej brak, z datą wystawienia. Inny rok jest osobnym wyjątkiem.
 - **AC-24**: Wiersze jednego zapisu na różnych kontach przychodów są sumowane przed porównaniem z kwotą netto.
 - **AC-25**: Drugi zapis tej samej faktury ma wyjątek „zapis podwójny”.
-- **AC-26**: Cały zbiór z JPK_KR_PD, przed ręczną pracą: 113 zgodnych, 10 różnic, 3 bez dokumentu, 1 nieprzypisany skan. Po ręcznym przypisaniu `dok_071.pdf` do `FS/3/11/2026`: 2 bez dokumentu i 1 nieczytelna.
-- **AC-27**: Cały zbiór z JPK_KR: 115 zgodnych, 8 różnic, 3 bez dokumentu. Kontrahent i numer KSeF mają wynik „niesprawdzone”.
+- **AC-26**: Cały zbiór z JPK_KR_PD, przed ręczną pracą: 112 zgodnych, 11 różnic, 3 bez dokumentu, 1 nieprzypisany skan. Po ręcznym przypisaniu `dok_071.pdf` do `FS/3/11/2026`: 2 bez dokumentu i 1 nieczytelna.
+- **AC-27**: Cały zbiór z JPK_KR: 114 zgodnych, 9 różnic, 3 bez dokumentu. Kontrahent i numer KSeF mają wynik „niesprawdzone”.
 - **AC-28**: Przypadki T01–T18 mają status i rodzaj wyjątku z `cases.json`. Faktura T19 jest na liście dokumentów bez zapisu, z informacją, że test kompletności jest poza zakresem.
 
 ### Ocena i wynik

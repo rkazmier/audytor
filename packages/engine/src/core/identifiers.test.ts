@@ -2,9 +2,22 @@ import { describe, expect, it } from 'vitest';
 import { documentNumberKey, normalizeNip, sameDocumentNumber, taxIdKey } from './identifiers';
 
 describe('documentNumberKey', () => {
-  it('AC-2: "fs 2-04-2026" equals "FS/2/04/2026"', () => {
-    expect(sameDocumentNumber('fs 2-04-2026', 'FS/2/04/2026')).toBe(true);
-    expect(documentNumberKey('fs 2-04-2026')).toBe('FS/2/4/2026');
+  it('AC-2: "fs 2-04-2026" differs from "FS/2/04/2026" but has the same search key', () => {
+    expect(sameDocumentNumber('fs 2-04-2026', 'FS/2/04/2026')).toBe(false);
+    expect(documentNumberKey('fs 2-04-2026')).toBe(documentNumberKey('FS/2/04/2026'));
+  });
+
+  it.each([
+    ['fs/2/04/2026', 'letter case'],
+    ['FS-2-04-2026', 'separator'],
+    ['FS/2/4/2026', 'leading zero'],
+    ['FS/2/04/ 2026', 'inner space'],
+  ])('AC-2: %j differs from "FS/2/04/2026" (%s)', (raw) => {
+    expect(sameDocumentNumber(raw, 'FS/2/04/2026')).toBe(false);
+  });
+
+  it('AC-2: spaces around the number are ignored', () => {
+    expect(sameDocumentNumber('  FS/2/04/2026 ', 'FS/2/04/2026')).toBe(true);
   });
 
   it('AC-2: "FS/1/12/2026" differs from "FS/11/2/2026"', () => {

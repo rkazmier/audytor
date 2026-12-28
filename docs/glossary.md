@@ -8,6 +8,7 @@
 | Istotność ogólna | `overallMateriality` | Próg dla sprawozdania jako całości |
 | Istotność wykonawcza | `performanceMateriality` | Próg do planowania testów i próby |
 | Próg błędów jawnie nieistotnych | `clearlyTrivialThreshold` | Poniżej błąd jest pokazany, ale nie sumowany |
+| Klucz numeru dokumentu | `documentNumberKey` | Służy tylko do znalezienia faktury; zgodność numerów sprawdza `sameDocumentNumber` |
 | Miesiąc ujęcia | `bookingMonth` | Miesiąc z daty księgowania (`DataKsiegowania`, D_8) |
 | Zgodna / Różnica / Brak dokumentu / Nieczytelna | `match` / `difference` / `missing` / `unreadable` | Propozycja statusu |
 | Zniekształcenie | `misstatement` | Zatwierdzony wpływ błędu na przychody roku; plus = zawyżenie |
