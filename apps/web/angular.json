@@ -38,6 +38,7 @@
         },
         "serve": {
           "builder": "@angular/build:dev-server",
+          "options": { "prebundle": { "exclude": ["@audytor/engine"] } },
           "configurations": {
             "production": { "buildTarget": "web:build:production" },
             "development": { "buildTarget": "web:build:development" }

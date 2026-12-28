@@ -9,3 +9,4 @@ test-results/
 .DS_Store
 *.projekt.json
 /dane-klientow/
+screenshots/
