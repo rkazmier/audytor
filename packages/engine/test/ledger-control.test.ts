@@ -1,0 +1,203 @@
+import { createReadStream, readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import {
+  controlLedger,
+  importJpkKr,
+  proceedAfterControl,
+  toGr,
+  type ControlInput,
+  type IsoDate,
+  type JournalEntry,
+  type Ledger,
+  type LedgerCheckId,
+  type LedgerControlReport,
+} from '../src/index';
+
+const testData = (path: string): URL => new URL(`../../../test-data/${path}`, import.meta.url);
+
+interface ExpectedIncomplete {
+  readonly linesInFile: number;
+  readonly linesInControl: number;
+  readonly debitGr: number;
+  readonly creditGr: number;
+  readonly differenceGr: number;
+  readonly journalNo: string;
+  readonly account: string;
+  readonly passed: boolean;
+}
+const expected = JSON.parse(readFileSync(testData('expected/control.json'), 'utf8')) as {
+  ok: { passed: boolean };
+  incomplete: ExpectedIncomplete;
+};
+
+async function load(name: string): Promise<Ledger> {
+  const result = await importJpkKr(createReadStream(testData(`1_Ksiegi/${name}`)), { fileName: name });
+  if (!result.ok) throw new Error(JSON.stringify(result.error));
+  return result.value;
+}
+
+const check = (report: LedgerControlReport, id: LedgerCheckId) => report.checks.find((c) => c.id === id)!;
+
+const ALL_CHECKS: LedgerCheckId[] = [
+  'line-count',
+  'journal-count',
+  'debit-sum',
+  'credit-sum',
+  'amount-sum',
+  'ledger-balance',
+  'entry-balance',
+  'account-turnover',
+  'duplicate-numbers',
+  'number-gaps',
+  'booking-period',
+];
+
+function entry(journalNo: string, bookingDate: string, debit: number, credit: number): JournalEntry {
+  const line = (account: string, d: number, c: number) => ({
+    account,
+    debit: toGr(d),
+    credit: toGr(c),
+    currency: null,
+    foreignAmount: null,
+  });
+  return {
+    journalNo,
+    documentNo: journalNo,
+    documentNoKey: null,
+    documentKind: null,
+    operationDate: null,
+    documentDate: null,
+    bookingDate: bookingDate as IsoDate,
+    counterparty: null,
+    counterpartyNip: null,
+    ksefNumber: null,
+    description: '',
+    amount: null,
+    lines: [line('200-1', debit, 0), line('700-1', 0, credit)],
+  };
+}
+
+function input(entries: JournalEntry[]): ControlInput {
+  return {
+    header: { periodStart: '2026-01-01' as IsoDate, periodEnd: '2026-12-31' as IsoDate },
+    entries,
+    unassignedLines: [],
+    lineRecords: entries.length * 2,
+    accounts: null,
+    control: null,
+  };
+}
+
+describe('ledger control', () => {
+  it('AC-9: the complete JPK_KR passes every check', async () => {
+    const report = controlLedger(await load('JPK_KR_2026.xml'));
+
+    expect(report.checks.map((c) => c.id)).toEqual(ALL_CHECKS);
+    for (const c of report.checks) expect({ id: c.id, result: c.result, findings: c.findings }).toEqual({
+      id: c.id,
+      result: 'passed',
+      findings: [],
+    });
+    expect(report.result === 'passed').toBe(expected.ok.passed);
+    expect(proceedAfterControl(report, null)).toEqual({ ok: true, value: { override: null } });
+  });
+
+  it('AC-9: finds unbalanced entries, duplicates, gaps and bookings outside the period', () => {
+    const report = controlLedger(
+      input([
+        entry('1/SP/01/2026', '2026-01-02', 100, 100),
+        entry('1/SP/01/2026', '2026-01-03', 50, 50),
+        entry('3/SP/01/2026', '2027-01-02', 70, 60),
+        entry('1/WB/01/2026', '2025-12-31', 10, 10),
+      ]),
+    );
+
+    expect(check(report, 'ledger-balance')).toMatchObject({ result: 'failed', findings: [{ differenceGr: 10 }] });
+    expect(check(report, 'entry-balance').findings).toEqual([
+      { code: 'unbalanced', journalNo: '3/SP/01/2026', account: null, expected: 70, actual: 60, differenceGr: 10 },
+    ]);
+    expect(check(report, 'duplicate-numbers').findings).toMatchObject([
+      { code: 'duplicate-number', journalNo: '1/SP/01/2026', actual: 2 },
+    ]);
+    expect(check(report, 'number-gaps').findings).toMatchObject([{ code: 'number-gap', journalNo: '2/SP/01/2026' }]);
+    expect(check(report, 'booking-period').findings.map((f) => f.journalNo)).toEqual(['3/SP/01/2026', '1/WB/01/2026']);
+    expect(report.result).toBe('failed');
+  });
+
+  it('AC-9: compares account turnover with the lines and flags accounts missing from ZOiS', () => {
+    const zero = toGr(0);
+    const report = controlLedger({
+      ...input([entry('1/SP/01/2026', '2026-01-02', 100, 100)]),
+      accounts: [
+        {
+          account: '200-1',
+          openingDebit: zero,
+          openingCredit: zero,
+          turnoverDebit: toGr(90),
+          turnoverCredit: zero,
+          closingDebit: toGr(90),
+          closingCredit: zero,
+        },
+      ],
+    });
+
+    expect(check(report, 'account-turnover').findings).toEqual([
+      { code: 'turnover-debit', journalNo: null, account: '200-1', expected: 90, actual: 100, differenceGr: -10 },
+      { code: 'account-not-in-balances', journalNo: null, account: '700-1', expected: null, actual: null, differenceGr: null },
+    ]);
+  });
+
+  it('AC-10: JPK_KR_2026_niekompletny.xml has 584 lines instead of 585 and points to 1/SP/07/2026 and 730-1', async () => {
+    const report = controlLedger(await load('JPK_KR_2026_niekompletny.xml'));
+    const exp = expected.incomplete;
+
+    expect(report.result === 'passed').toBe(exp.passed);
+    expect(check(report, 'line-count').findings).toEqual([
+      { code: 'count-mismatch', journalNo: null, account: null, expected: exp.linesInControl, actual: exp.linesInFile, differenceGr: null },
+    ]);
+    expect(check(report, 'credit-sum').findings[0]).toMatchObject({ actual: exp.creditGr, differenceGr: exp.differenceGr });
+    expect(check(report, 'debit-sum').result).toBe('passed');
+    expect(check(report, 'ledger-balance').findings).toMatchObject([
+      { expected: exp.debitGr, actual: exp.creditGr, differenceGr: exp.differenceGr },
+    ]);
+    expect(check(report, 'entry-balance').findings).toMatchObject([
+      { code: 'unbalanced', journalNo: exp.journalNo, differenceGr: exp.differenceGr },
+    ]);
+    expect(check(report, 'account-turnover').findings).toMatchObject([
+      { code: 'turnover-credit', account: exp.account, differenceGr: exp.differenceGr },
+    ]);
+    expect(report.journalNos).toEqual([exp.journalNo]);
+    expect(report.accounts).toEqual([exp.account]);
+  });
+
+  it('AC-10: further work needs the auditor decision with a justification', async () => {
+    const report = controlLedger(await load('JPK_KR_2026_niekompletny.xml'));
+    const override = { by: 'Biegły', at: '2026-12-28T10:00', justification: 'Brakujący wiersz potwierdzony z klientem.' };
+
+    expect(proceedAfterControl(report, null)).toEqual({ ok: false, error: 'decision-required' });
+    expect(proceedAfterControl(report, { ...override, justification: '  ' })).toEqual({
+      ok: false,
+      error: 'justification-required',
+    });
+    expect(proceedAfterControl(report, override)).toEqual({ ok: true, value: { override } });
+  });
+
+  it('AC-11: a check the format cannot support is "not-checked", never "passed"', () => {
+    const report = controlLedger(input([entry('A', '2026-01-02', 100, 100)]));
+    const reasons = Object.fromEntries(
+      report.checks.filter((c) => c.result === 'not-checked').map((c) => [c.id, c.notCheckedReason]),
+    );
+
+    expect(reasons).toEqual({
+      'line-count': 'not-in-format',
+      'journal-count': 'not-in-format',
+      'debit-sum': 'not-in-format',
+      'credit-sum': 'not-in-format',
+      'amount-sum': 'missing-entry-amounts',
+      'account-turnover': 'no-account-balances',
+      'number-gaps': 'unknown-numbering',
+    });
+    expect(report.result).toBe('not-checked');
+    expect(check(report, 'entry-balance').result).toBe('passed');
+  });
+});
