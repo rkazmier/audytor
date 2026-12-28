@@ -1,6 +1,6 @@
 # Proces
 
-Taki sam jak w sv-competitions, bez wdrożeń.
+Taki sam jak w sv-competitions, ale z jednym środowiskiem: merge zmieniający aplikację publikuje ją na GitHub Pages (ADR-0004).
 
 ```
 18 zadań w kolejce (backlog)
