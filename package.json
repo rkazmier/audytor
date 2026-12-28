@@ -11,13 +11,14 @@
   ],
   "scripts": {
     "lint": "eslint .",
-    "typecheck": "npm run typecheck --workspaces",
+    "typecheck": "npm run typecheck --workspaces && tsc -p tests/tsconfig.json",
     "test": "npm test --workspaces",
     "build": "npm run build --workspaces",
     "start": "npm start -w @audytor/web"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.1",
     "@types/node": "^22.20.8",
     "eslint": "^10.17.0",
     "typescript": "~6.0.0",

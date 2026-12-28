@@ -11,6 +11,8 @@ Taki sam jak w sv-competitions, ale z jednym środowiskiem: merge zmieniający a
 Nowa funkcja: issue z etykietą idea → Analityk → PR ze specyfikacją i nowe zadania
 ```
 
+**Zrzuty ekranów:** PR zmieniający interfejs dostaje komentarz z podglądem ekranów. Pliki leżą na technicznej gałęzi `pr-screenshots`; nie scalaj jej i możesz ją skasować w każdej chwili.
+
 **Gotowe do pracy:** specyfikacja w `main`, AC z liczbami, brak otwartych pytań.
 **Gotowe do merge:** CI zielone, każde AC ma test, oczekiwane wyniki bez zmian, Recenzent ✅.
 

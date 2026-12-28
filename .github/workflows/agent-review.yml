@@ -10,9 +10,94 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  review:
+  # Uruchamia kod z PR, dlatego nie ma sekretów ani prawa zapisu.
+  screens:
     if: |
       github.event.pull_request.draft == false && !contains(github.head_ref, '-spec-') &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      captured: ${{ steps.files.outputs.captured }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Czy PR zmienia interfejs?
+        id: ui
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ -f playwright.config.ts ] && ! git diff --quiet "$BASE...HEAD" -- apps/web tests/e2e playwright.config.ts DESIGN.md; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.ui.outputs.changed == 'true'
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - name: Zrzuty ekranów
+        if: steps.ui.outputs.changed == 'true'
+        # Nieudany test blokuje PR w CI; tutaj i tak chcemy pokazać zrzuty, które powstały.
+        continue-on-error: true
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npx playwright test
+      - id: files
+        if: always()
+        run: |
+          if compgen -G "screenshots/*.png" > /dev/null; then echo "captured=true"; else echo "captured=false"; fi >> "$GITHUB_OUTPUT"
+      - if: always() && steps.files.outputs.captured == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: screenshots/*.png
+          retention-days: 30
+
+  # Pokazuje zrzuty w komentarzu PR. Nie uruchamia kodu z PR, tylko kopiuje pliki PNG.
+  publish-screens:
+    needs: screens
+    if: ${{ !cancelled() && needs.screens.outputs.captured == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+      SHA: ${{ github.event.pull_request.head.sha }}
+      BRANCH: pr-screenshots
+    steps:
+      # Skrypt z gałęzi docelowej, nie z PR: ten job ma prawo zapisu.
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: screenshots
+          path: ${{ runner.temp }}/screenshots
+      - name: Zapisz na gałęzi pr-screenshots i dodaj komentarz
+        env:
+          SOURCE: ${{ runner.temp }}/screenshots
+          WORK: ${{ runner.temp }}/publish
+        run: |
+          if [ ! -f scripts/publish-screenshots.sh ]; then echo "::notice::Brak skryptu w gałęzi docelowej, pomijam."; exit 0; fi
+          bash scripts/publish-screenshots.sh
+
+  review:
+    needs: screens
+    # Recenzja rusza także wtedy, gdy zrzutów nie ma lub się nie udały.
+    if: |
+      !cancelled() && github.event.pull_request.draft == false && !contains(github.head_ref, '-spec-') &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -28,6 +113,11 @@ jobs:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0
+      - if: needs.screens.outputs.captured == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: screenshots
+          path: screenshots
       - uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -44,6 +134,8 @@ jobs:
             Uwagi do linii publikuj jako komentarze inline, podsumowanie przez `gh pr comment`.
             Przy pracy dotyczącej UI stosuj skille z .claude/skills/ (awesome-design, web-design-guidelines) zgodnie z CLAUDE.md —
             narzędziem Skill, a jeśli jest niedostępne, czytając ich SKILL.md.
+            Zrzuty ekranów z tego PR (powstały: ${{ needs.screens.outputs.captured }}) są w katalogu screenshots/.
+            Jeśli powstały, obejrzyj narzędziem Read każdy plik PNG ekranu, którego dotyczy PR.
           claude_args: |
             --model claude-sonnet-5-5
             --max-turns 40

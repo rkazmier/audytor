@@ -72,4 +72,10 @@ Po zadaniu pytania zakończ pracę. Po odpowiedzi usuń etykietę `question`.
 
 Zanim otworzysz PR, uruchom wszystko, co istnieje:
 - `npm ci && npm run lint && npm run typecheck && npm test && npm run build`
-- `npx playwright test` (gdy zmieniasz interfejs)
+- `npx playwright install chromium && npx playwright test` (gdy zmieniasz interfejs)
+
+## Zrzuty ekranów
+
+Każdy ekran i każdy jego stan (pusty, wczytywanie, błąd, gotowe) ma test w `tests/e2e/`, który wywołuje `capture(page, '<ekran>-<stan>')`.
+Zrzuty powstają w `screenshots/` (poza repozytorium), dla 1280 px i powiększenia 200%, wyłącznie na danych z `test-data/`.
+Test nie przechodzi, gdy strona przewija się w poziomie. W PR zmieniającym interfejs zrzuty pojawiają się w komentarzu.
