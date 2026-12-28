@@ -46,6 +46,8 @@ export interface JournalEntry {
   readonly counterpartyNip: Nip | null;
   readonly ksefNumber: string | null;
   readonly description: string;
+  /** Kwota operacji z dziennika (`DziennikKwotaOperacji`); `null`, gdy format jej nie podaje. */
+  readonly amount: Gr | null;
   readonly lines: readonly EntryLine[];
 }
 
