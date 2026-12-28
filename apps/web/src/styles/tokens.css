@@ -1,0 +1,49 @@
+/* Lustro tokenów z DESIGN.md. Zgodności pilnuje design-md.test.ts. */
+:root {
+  --color-bg: #F6F7F9;
+  --color-surface: #FFFFFF;
+  --color-surface-muted: #EDF0F4;
+  --color-border: #C9D1DA;
+  --color-border-strong: #6B7785;
+  --color-text: #1B2430;
+  --color-text-muted: #4F5B69;
+  --color-primary: #1F4E79;
+  --color-on-primary: #FFFFFF;
+  --color-input-bg: #FFF9DB;
+  --color-match: #1E6B3A;
+  --color-match-bg: #E3F2E7;
+  --color-difference: #8A4B00;
+  --color-difference-bg: #FDEEDB;
+  --color-missing: #A3231F;
+  --color-missing-bg: #FBE6E5;
+  --color-info: #1F4E79;
+  --color-info-bg: #E6EEF6;
+
+  --font-family: system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+  --text-body-size: 14px;
+  --text-body-line: 20px;
+  --text-table-size: 13px;
+  --text-table-line: 18px;
+  --text-small-size: 12px;
+  --text-small-line: 16px;
+  --text-title-size: 20px;
+  --text-title-line: 28px;
+  --text-title-weight: 600;
+  --text-section-size: 16px;
+  --text-section-line: 24px;
+  --text-section-weight: 600;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+
+  --focus-ring-width: 2px;
+  --focus-ring-color: #1F4E79;
+  --focus-ring-offset: 2px;
+}
