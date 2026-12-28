@@ -32,7 +32,8 @@ export type NotCheckedReason = 'not-in-format' | 'missing-entry-amounts' | 'no-a
 
 /**
  * Pojedyncza niezgodność. `expected` i `actual` to liczba wierszy lub kwota w groszach;
- * `differenceGr` = `expected - actual` dla kwot.
+ * `differenceGr` = `expected - actual` dla kwot. Dla `number-gap` `journalNo` to pierwszy brakujący
+ * numer, a `expected` i `actual` to pierwszy i ostatni brakujący numer w serii (zakres luki).
  */
 export interface ControlFinding {
   readonly code:
@@ -127,7 +128,10 @@ export function controlLedger(input: ControlInput): LedgerControlReport {
   };
 }
 
-/** Decyzja biegłego o dalszej pracy mimo błędu kontroli. Osobę i czas przekazuje interfejs. */
+/**
+ * Decyzja biegłego o dalszej pracy mimo błędu albo niewykonanej kontroli.
+ * Osobę i czas przekazuje interfejs.
+ */
 export interface ControlOverride {
   readonly by: string;
   readonly at: string;
@@ -137,14 +141,15 @@ export interface ControlOverride {
 export type ProceedError = 'decision-required' | 'justification-required';
 
 /**
- * Czy można przejść do zbioru przychodów (AC-10). Po błędzie kontroli potrzebna jest decyzja
- * biegłego z niepustym uzasadnieniem; zwracamy ją, żeby trafiła do historii projektu.
+ * Czy można przejść do zbioru przychodów (AC-10, AC-11). Gdy nie wszystkie kontrole są zaliczone
+ * (błąd albo niesprawdzone), potrzebna jest decyzja biegłego z niepustym uzasadnieniem;
+ * zwracamy ją, żeby trafiła do historii projektu.
  */
 export function proceedAfterControl(
   report: LedgerControlReport,
   override: ControlOverride | null,
 ): Result<{ readonly override: ControlOverride | null }, ProceedError> {
-  if (report.result !== 'failed') return ok({ override: null });
+  if (report.result === 'passed') return ok({ override: null });
   if (override === null) return err('decision-required');
   if (override.justification.trim() === '') return err('justification-required');
   return ok({ override });
@@ -275,11 +280,15 @@ function numberGapCheck(entries: readonly JournalEntry[]): LedgerCheck {
     numbers.add(seq);
     series.set(match[2]!, numbers);
   }
+  // Kolejne brakujące numery to jedna uwaga (zakres), więc liczba uwag nie zależy od wartości numerów.
   const findings: ControlFinding[] = [];
   for (const [suffix, numbers] of series) {
-    const max = Math.max(...numbers);
-    for (let seq = 1; seq < max; seq += 1) {
-      if (!numbers.has(seq)) findings.push(finding('number-gap', `${seq}/${suffix}`, null, null, null));
+    let previous = 0;
+    for (const seq of [...numbers].sort((a, b) => a - b)) {
+      if (seq > previous + 1) {
+        findings.push(finding('number-gap', `${previous + 1}/${suffix}`, null, previous + 1, seq - 1));
+      }
+      previous = seq;
     }
   }
   return checked('number-gaps', findings);

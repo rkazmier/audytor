@@ -119,7 +119,9 @@ describe('ledger control', () => {
     expect(check(report, 'duplicate-numbers').findings).toMatchObject([
       { code: 'duplicate-number', journalNo: '1/SP/01/2026', actual: 2 },
     ]);
-    expect(check(report, 'number-gaps').findings).toMatchObject([{ code: 'number-gap', journalNo: '2/SP/01/2026' }]);
+    expect(check(report, 'number-gaps').findings).toMatchObject([
+      { code: 'number-gap', journalNo: '2/SP/01/2026', expected: 2, actual: 2 },
+    ]);
     expect(check(report, 'booking-period').findings.map((f) => f.journalNo)).toEqual(['3/SP/01/2026', '1/WB/01/2026']);
     expect(report.result).toBe('failed');
   });
@@ -199,5 +201,27 @@ describe('ledger control', () => {
     });
     expect(report.result).toBe('not-checked');
     expect(check(report, 'entry-balance').result).toBe('passed');
+  });
+
+  it('AC-11: further work after a "not-checked" control needs the auditor decision with a justification', () => {
+    const report = controlLedger(input([entry('A', '2026-01-02', 100, 100)]));
+    const override = { by: 'Biegły', at: '2026-12-28T10:00', justification: 'Księgi z Excela bez sum kontrolnych.' };
+
+    expect(proceedAfterControl(report, null)).toEqual({ ok: false, error: 'decision-required' });
+    expect(proceedAfterControl(report, { ...override, justification: '' })).toEqual({
+      ok: false,
+      error: 'justification-required',
+    });
+    expect(proceedAfterControl(report, override)).toEqual({ ok: true, value: { override } });
+  });
+
+  it('AC-9: reports a gap before a huge entry number as one range', () => {
+    const report = controlLedger(
+      input([entry('1/SP/01/2026', '2026-01-02', 10, 10), entry('999999999/SP/01/2026', '2026-01-03', 10, 10)]),
+    );
+
+    expect(check(report, 'number-gaps').findings).toEqual([
+      { code: 'number-gap', journalNo: '2/SP/01/2026', account: null, expected: 2, actual: 999999998, differenceGr: null },
+    ]);
   });
 });
