@@ -1,0 +1,20 @@
+name: "🐞 Błąd"
+description: Coś nie działa. Błąd trafia od razu do kolejki Implementatora.
+title: "Błąd: "
+labels: ["bug", "backlog"]
+body:
+  - type: markdown
+    attributes:
+      value: "**Repozytorium jest publiczne.** Nie załączaj prawdziwych ksiąg, faktur ani danych klientów. Opisz problem lub podaj fikcyjny przykład."
+  - type: textarea
+    id: what
+    attributes:
+      label: Co się stało?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Czego oczekiwałeś?
+    validations:
+      required: true

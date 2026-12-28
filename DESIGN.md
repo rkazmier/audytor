@@ -1,0 +1,94 @@
+---
+name: Audytor
+colors:
+  bg: "#F6F7F9"
+  surface: "#FFFFFF"
+  surface-muted: "#EDF0F4"
+  border: "#C9D1DA"
+  border-strong: "#6B7785"
+  text: "#1B2430"
+  text-muted: "#4F5B69"
+  primary: "#1F4E79"
+  on-primary: "#FFFFFF"
+  input-bg: "#FFF9DB"
+  match: "#1E6B3A"
+  match-bg: "#E3F2E7"
+  difference: "#8A4B00"
+  difference-bg: "#FDEEDB"
+  missing: "#A3231F"
+  missing-bg: "#FBE6E5"
+  info: "#1F4E79"
+  info-bg: "#E6EEF6"
+typography:
+  font-family: 'system-ui, "Segoe UI", Roboto, Arial, sans-serif'
+  body: { size: 14px, line: 20px }
+  table: { size: 13px, line: 18px }
+  small: { size: 12px, line: 16px }
+  title: { size: 20px, line: 28px, weight: 600 }
+  section: { size: 16px, line: 24px, weight: 600 }
+spacing: { 1: 4px, 2: 8px, 3: 12px, 4: 16px, 6: 24px, 8: 32px }
+radius: { sm: 4px, md: 6px }
+focus-ring: "2px solid #1F4E79, odstęp 2px"
+---
+
+# DESIGN.md — Audytor
+
+Narzędzie do długiej pracy z tabelami i dokumentami. Spokojne, gęste, czytelne. Wygląd startowy, do zmiany decyzją właściciela.
+Wartości powyżej mają lustro w `apps/web/src/styles/tokens.css`: kolory jako `--color-<nazwa>`, odstępy jako `--space-<n>`.
+
+## Layout
+
+- Szerokość od 1280 px. Telefon poza zakresem etapu 1. Przy powiększeniu 200% wszystko pozostaje dostępne.
+- Kroki pracy po lewej: zlecenie, księgi, przychody i próba, faktury, porównanie, podsumowanie.
+- Porównanie: lista pozycji, dane z ksiąg i strona PDF obok siebie. Tabela przewija się w swoim obszarze, z nieruchomym nagłówkiem.
+
+## Components
+
+Podstawą jest Angular Material w gęstości „compact”, z motywem opartym na tokenach.
+
+- **Przycisk główny**: jeden na widok. Decyzje przy pozycji są przyciskami drugorzędnymi.
+- **Tabela**: liczby do prawej, cyfry tabelaryczne, format `1 234,56`; długie zbiory z wirtualnym przewijaniem.
+- **Status**: ikona, tekst i kolor. Zgodna `match`, różnica `difference`, brak dokumentu i nieczytelna `missing`, niesprawdzone `info`.
+- **Propozycja i decyzja**: propozycja systemu jest etykietą, decyzja biegłego osobną kontrolką. Nigdy nie wyglądają tak samo.
+- **Pole do uzupełnienia**: tło `input-bg`, jak żółte pola w arkuszu Excel. Wartość wpisana ręcznie ma oznaczenie.
+- **Różnica**: obok siebie wartość z ksiąg, z dokumentu i różnica ze znakiem.
+- **Import**: postęp, możliwość przerwania, wynik z listą problemów.
+
+## Stany
+
+Każdy ekran ma stany: pusty z podpowiedzią, wczytywanie, błąd z radą, przerwane, gotowe.
+
+## Klawiatura
+
+Następna i poprzednia pozycja, zatwierdzenie i „do wyjaśnienia” bez myszy. Skróty są widoczne na ekranie i nie działają podczas pisania w polu.
+
+## Teksty
+
+- Po polsku, krótko, w trybie: co się stało, w którym pliku, co zrobić. Wielka litera tylko na początku.
+- Nazwy pojęć według `docs/glossary.md`. System „proponuje”, a biegły „zatwierdza”.
+- Cudzysłowy „…”, twarda spacja w kwotach i przed jednostką.
+
+## Kontrast
+
+| Para | Kontrast | Minimum |
+| --- | --- | --- |
+| `text` na `bg` | 14.6:1 | 4.5:1 |
+| `text` na `surface` | 15.7:1 | 4.5:1 |
+| `text` na `surface-muted` | 13.7:1 | 4.5:1 |
+| `text-muted` na `surface` | 6.9:1 | 4.5:1 |
+| `text-muted` na `bg` | 6.5:1 | 4.5:1 |
+| `text-muted` na `surface-muted` | 6.1:1 | 4.5:1 |
+| `on-primary` na `primary` | 8.7:1 | 4.5:1 |
+| `primary` na `surface` | 8.7:1 | 4.5:1 |
+| `text` na `input-bg` | 14.8:1 | 4.5:1 |
+| `match` na `match-bg` | 5.6:1 | 4.5:1 |
+| `difference` na `difference-bg` | 6.0:1 | 4.5:1 |
+| `missing` na `missing-bg` | 6.2:1 | 4.5:1 |
+| `info` na `info-bg` | 7.4:1 | 4.5:1 |
+| `border-strong` na `surface` | 4.6:1 | 3:1 |
+| `border-strong` na `input-bg` | 4.3:1 | 3:1 |
+
+## Do's and Don'ts
+
+- Rób: pokazuj źródło każdej wartości; zostaw widoczną każdą różnicę, także małą.
+- Nie rób: samego koloru jako informacji, animacji ozdobnych, ukrywania pominiętych wierszy, automatycznego zatwierdzania.

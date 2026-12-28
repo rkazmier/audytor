@@ -1,0 +1,29 @@
+ZESTAW TESTOWY: PRZYCHODY 2026
+Wszystkie firmy, numery NIP, numery KSeF, kursy i transakcje są fikcyjne.
+Numery NIP mają celowo błędną cyfrę kontrolną, żeby nie wskazywały prawdziwej firmy.
+Jeśli system sprawdza cyfrę kontrolną NIP, powinien pokazać ostrzeżenie, ale nie przerywać importu.
+
+1_Ksiegi
+  JPK_KR_2026.xml                      pełne księgi, zgodne ze schematem JPK_KR (1)
+  JPK_KR_PD_2026.xml                   te same księgi, układ JPK_KR_PD (1) wersja 1-1
+  Ksiegi_2026.xlsx                     te same księgi w uporządkowanym arkuszu
+  JPK_KR_2026_niekompletny.xml         brakuje jednego wiersza zapisu; import ma to wykryć
+  Przychody_2026_do_czyszczenia.xlsx   ten sam zbiór przychodów w nieuporządkowanym układzie
+
+2_Faktury_PDF
+  124 pliki w trzech układach graficznych. Nazwy plików nie zawierają numeru faktury.
+  Jeden plik jest skanem bez warstwy tekstowej.
+
+3_Oczekiwane_wyniki
+  Oczekiwane_wyniki.xlsx               19 przypadków, wyniki kontroli ksiąg i oczekiwane próby
+
+PRZYJĘTE ZASADY
+- Miesiąc ujęcia w księgach to data księgowania (DataKsiegowania, pole D_8).
+- Porównuje się go z datą sprzedaży; gdy jej brak, z datą wystawienia.
+- Porównywana jest kwota netto w PLN. Zapisy jednej faktury na kilku kontach przychodów są sumowane.
+- Numery KSeF są na fakturach od 1 kwietnia 2026 r.; ich suma kontrolna nie jest prawdziwa.
+- Progi istotności są wartościami testowymi, a nie zaleceniem.
+
+OGRANICZENIE
+JPK_KR sprawdzono schematem XSD. JPK_KR_PD zbudowano według opisu schematu 1-1,
+ale nie sprawdzono go pełnym plikiem XSD. Węzeł RPD zawiera same zera.

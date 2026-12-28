@@ -1,0 +1,26 @@
+{
+ "ok": {
+  "journalEntries": 226,
+  "lines": 585,
+  "debitGr": 1642634712,
+  "creditGr": 1642634712,
+  "entryAmountSumGr": 1642634712,
+  "accounts": 21,
+  "passed": true
+ },
+ "incomplete": {
+  "journalEntries": 226,
+  "linesInFile": 584,
+  "linesInControl": 585,
+  "debitGr": 1642634712,
+  "creditGr": 1640329269,
+  "differenceGr": 2305443,
+  "journalNo": "1/SP/07/2026",
+  "account": "730-1",
+  "passed": false
+ },
+ "messyExcel": {
+  "rows": 127,
+  "sumGr": 723664634
+ }
+}

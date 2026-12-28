@@ -1,0 +1,14 @@
+# Słownik
+
+| Pojęcie | W kodzie | Znaczenie |
+| --- | --- | --- |
+| Zapis dziennika | `JournalEntry` | Jedna operacja w dzienniku |
+| Pozycja przychodu | `RevenueLine` | Wiersz zapisu na koncie przychodów; jednostka doboru próby |
+| Zbiór | `Population` | Wszystkie pozycje przychodu w badanym okresie |
+| Istotność ogólna | `overallMateriality` | Próg dla sprawozdania jako całości |
+| Istotność wykonawcza | `performanceMateriality` | Próg do planowania testów i próby |
+| Próg błędów jawnie nieistotnych | `clearlyTrivialThreshold` | Poniżej błąd jest pokazany, ale nie sumowany |
+| Miesiąc ujęcia | `bookingMonth` | Miesiąc z daty księgowania (`DataKsiegowania`, D_8) |
+| Zgodna / Różnica / Brak dokumentu / Nieczytelna | `match` / `difference` / `missing` / `unreadable` | Propozycja statusu |
+| Zniekształcenie | `misstatement` | Zatwierdzony wpływ błędu na przychody roku; plus = zawyżenie |
+| Kwota niewyjaśniona | `unexplained` | Brak dowodu; nie jest jeszcze błędem |
