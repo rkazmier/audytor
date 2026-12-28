@@ -70,6 +70,7 @@ function entry(journalNo: string, bookingDate: string, debit: number, credit: nu
     bookingDate: bookingDate as IsoDate,
     counterparty: null,
     counterpartyNip: null,
+    counterpartyTaxId: null,
     ksefNumber: null,
     description: '',
     amount: null,

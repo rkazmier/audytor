@@ -43,7 +43,10 @@ export interface JournalEntry {
   readonly documentDate: IsoDate | null;
   readonly bookingDate: IsoDate;
   readonly counterparty: string | null;
+  /** Polski NIP kontrahenta; `null` dla kontrahenta zagranicznego i numeru, który nie jest NIP-em. */
   readonly counterpartyNip: Nip | null;
+  /** Numer podatkowy kontrahenta tak, jak zapisano go w pliku (także zagraniczny). */
+  readonly counterpartyTaxId: string | null;
   readonly ksefNumber: string | null;
   readonly description: string;
   /** Kwota operacji z dziennika (`DziennikKwotaOperacji`); `null`, gdy format jej nie podaje. */

@@ -29,7 +29,7 @@ Moduły zależą tylko od `core`; łączy je warstwa `pipeline`. Interfejs rozma
 | --- | --- |
 | `Engagement` | jednostka, okres, wersja KSB, konta przychodów, progi |
 | `SourceFile` | nazwa, SHA-256, rodzaj, wynik kontroli |
-| `JournalEntry` | nr zapisu, nr dowodu, rodzaj, daty operacji / dowodu / księgowania, kontrahent, NIP, numer KSeF, opis |
+| `JournalEntry` | nr zapisu, nr dowodu, rodzaj, daty operacji / dowodu / księgowania, kontrahent, NIP, numer podatkowy (także zagraniczny), numer KSeF, opis |
 | `EntryLine` | konto, Winien, Ma, waluta, kwota w walucie |
 | `AccountBalance` | konto, bilans otwarcia, obroty, salda |
 | `Sample` | metoda, parametry, wersja algorytmu, wybrane pozycje |

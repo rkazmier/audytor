@@ -1,10 +1,11 @@
 /**
- * Strumieniowy import JPK_KR (1), wersja schemy 1-0 (SPEC-001, AC-3, AC-5).
+ * Strumieniowy import JPK_KR (1) 1-0 i JPK_KR_PD (1) 1-1 (SPEC-001, AC-3, AC-4, AC-5).
  * Plik jest czytany w kawałkach: liczymy SHA-256, zgłaszamy postęp i można przerwać odczyt.
+ * Rodzaj i wersję pliku rozpoznajemy po przestrzeni nazw korzenia i potwierdzamy nagłówkiem.
  */
 import { SaxesParser, type SaxesTagNS } from 'saxes';
 import { createSha256 } from '../core/hash';
-import { documentNumberKey } from '../core/identifiers';
+import { documentNumberKey, normalizeNip, type Nip } from '../core/identifiers';
 import { parseDate, type IsoDate } from '../core/date';
 import { parseAmount, toGr, type Gr } from '../core/money';
 import { err, ok, type Result } from '../core/result';
@@ -13,6 +14,36 @@ import type { AccountBalance, EntryLine, JournalEntry, SourceFile } from '../cor
 export const JPK_KR_NAMESPACE = 'http://jpk.mf.gov.pl/wzor/2016/03/09/03091/';
 export const JPK_KR_SYSTEM_CODE = 'JPK_KR (1)';
 export const JPK_KR_SCHEMA_VERSION = '1-0';
+export const JPK_KR_PD_NAMESPACE = 'http://jpk.mf.gov.pl/wzor/2024/09/04/09041/';
+export const JPK_KR_PD_SYSTEM_CODE = 'JPK_KR_PD (1)';
+export const JPK_KR_PD_SCHEMA_VERSION = '1-1';
+
+export type JpkKind = 'jpk-kr' | 'jpk-kr-pd';
+
+interface JpkFormat {
+  readonly kind: JpkKind;
+  readonly namespace: string;
+  readonly formCode: string;
+  readonly systemCode: string;
+  readonly schemaVersion: string;
+}
+
+const FORMATS: readonly JpkFormat[] = [
+  {
+    kind: 'jpk-kr',
+    namespace: JPK_KR_NAMESPACE,
+    formCode: 'JPK_KR',
+    systemCode: JPK_KR_SYSTEM_CODE,
+    schemaVersion: JPK_KR_SCHEMA_VERSION,
+  },
+  {
+    kind: 'jpk-kr-pd',
+    namespace: JPK_KR_PD_NAMESPACE,
+    formCode: 'JPK_KR_PD',
+    systemCode: JPK_KR_PD_SYSTEM_CODE,
+    schemaVersion: JPK_KR_PD_SCHEMA_VERSION,
+  },
+];
 
 export interface ImportProgress {
   readonly bytesRead: number;
@@ -30,8 +61,9 @@ export interface ImportOptions {
 
 /**
  * Każdy rodzaj błędu ma osobny komunikat w interfejsie (AC-5).
- * - `wrong-format`: to nie jest plik JPK_KR (np. PDF, Excel, inny XML),
- * - `unsupported-version`: JPK, ale inny wariant lub wersja schemy niż JPK_KR (1) 1-0,
+ * - `wrong-format`: to nie jest plik JPK_KR ani JPK_KR_PD (np. PDF, Excel, inny XML),
+ * - `unsupported-version`: księgi JPK, ale inny wariant lub wersja schemy niż obsługiwane
+ *   (albo format, którego dana funkcja nie przyjmuje),
  * - `malformed-xml`: uszkodzony XML albo niepoprawne UTF-8,
  * - `invalid-value`: pole ma wartość nieczytelną (kwota, data) albo go brak,
  * - `aborted`: odczyt przerwany przez użytkownika.
@@ -79,13 +111,37 @@ export interface Ledger {
   readonly control: LedgerControl;
 }
 
-/** Importuje JPK_KR z kawałków pliku (np. `File.stream()`). Błąd jest wynikiem, nie wyjątkiem. */
-export async function importJpkKr(
+/** Importuje JPK_KR albo JPK_KR_PD z kawałków pliku (np. `File.stream()`). Błąd jest wynikiem, nie wyjątkiem. */
+export function importJpk(
   chunks: AsyncIterable<Uint8Array>,
   options: ImportOptions,
 ): Promise<Result<Ledger, JpkImportError>> {
+  return importLedger(chunks, options, ['jpk-kr', 'jpk-kr-pd']);
+}
+
+/** Importuje wyłącznie JPK_KR (1) 1-0. */
+export function importJpkKr(
+  chunks: AsyncIterable<Uint8Array>,
+  options: ImportOptions,
+): Promise<Result<Ledger, JpkImportError>> {
+  return importLedger(chunks, options, ['jpk-kr']);
+}
+
+/** Importuje wyłącznie JPK_KR_PD (1) 1-1. */
+export function importJpkKrPd(
+  chunks: AsyncIterable<Uint8Array>,
+  options: ImportOptions,
+): Promise<Result<Ledger, JpkImportError>> {
+  return importLedger(chunks, options, ['jpk-kr-pd']);
+}
+
+async function importLedger(
+  chunks: AsyncIterable<Uint8Array>,
+  options: ImportOptions,
+  accepted: readonly JpkKind[],
+): Promise<Result<Ledger, JpkImportError>> {
   const hash = createSha256();
-  const reader = new JpkKrReader();
+  const reader = new JpkReader(accepted);
   const totalBytes = options.totalBytes ?? null;
   let bytesRead = 0;
   try {
@@ -98,7 +154,7 @@ export async function importJpkKr(
     }
     if (options.signal?.aborted) return err({ code: 'aborted' });
     const sha256 = hash.digestHex();
-    return ok(reader.finish({ name: options.fileName, sha256, kind: 'jpk-kr' }));
+    return ok(reader.finish(options.fileName, sha256));
   } catch (error) {
     if (error instanceof Failure) return err(error.error);
     throw error;
@@ -117,7 +173,11 @@ type DecoderConstructor = new (label: 'utf-8', options: { fatal: boolean }) => U
 const TextDecoderImpl = (globalThis as unknown as { TextDecoder: DecoderConstructor }).TextDecoder;
 
 /** Elementy pod korzeniem `JPK`, z których czytamy dane. */
-const RECORDS = new Set(['Naglowek', 'Podmiot1', 'ZOiS', 'Dziennik', 'KontoZapis', 'DziennikCtrl', 'KontoZapisCtrl']);
+const KR_RECORDS = new Set(['Naglowek', 'Podmiot1', 'ZOiS', 'Dziennik', 'KontoZapis', 'DziennikCtrl', 'KontoZapisCtrl']);
+/** Rekordy JPK_KR_PD pod korzeniem; warianty `ZOiS1`…`ZOiSn` leżą w `ZOiS`, a `KontoZapis` w `Dziennik`. */
+const PD_RECORDS = new Set(['Naglowek', 'Podmiot1', 'Kontrahent', 'Dziennik', 'Ctrl']);
+const ANY_RECORDS = new Set([...KR_RECORDS, ...PD_RECORDS]);
+const ZOIS_VARIANT = /^ZOiS\d+$/;
 const XML_DECIMAL = /^(-?\d+)(?:\.(\d+))?$/;
 const XML_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const XML_INTEGER = /^\d+$/;
@@ -129,15 +189,28 @@ interface EntryBuilder {
   readonly lines: EntryLine[];
 }
 
-class JpkKrReader {
+interface OpenRecord {
+  readonly name: string;
+  readonly depth: number;
+  readonly fields: Fields;
+  /** Wiersze zagnieżdżonych `KontoZapis` (JPK_KR_PD). */
+  readonly lines: EntryLine[];
+}
+
+/** Kontrahent z JPK_KR_PD; `null`, gdy ten sam kod ma w pliku różne dane. */
+type Counterparty = { readonly country: string | null; readonly taxId: string | null } | null;
+
+class JpkReader {
   private readonly parser = new SaxesParser({ xmlns: true, position: true });
   private readonly decoder = new TextDecoderImpl('utf-8', { fatal: true });
-  private depth = 0;
+  private readonly path: string[] = [];
   private looksLikeXml = false;
   private rootSeen = false;
   private rootUri = '';
   private formAttributes = { systemCode: '', schemaVersion: '' };
-  private record: { name: string; fields: Fields } | null = null;
+  private format: JpkFormat | null = null;
+  private readonly records: OpenRecord[] = [];
+  private readonly counterparties = new Map<string, Counterparty>();
   private text = '';
   private header: LedgerHeader | null = null;
   private readonly accounts: AccountBalance[] = [];
@@ -153,7 +226,7 @@ class JpkKrReader {
     creditSum: null,
   };
 
-  constructor() {
+  constructor(private readonly accepted: readonly JpkKind[]) {
     this.parser.on('error', (error) => {
       if (!this.rootSeen) throw new Failure({ code: 'wrong-format', detail: error.message });
       throw new Failure({
@@ -179,15 +252,18 @@ class JpkKrReader {
     this.parser.write(this.decode(chunk, true));
   }
 
-  finish(source: SourceFile): Ledger {
+  finish(name: string, sha256: string): Ledger {
     this.parser.write(this.decode(undefined, false));
     this.parser.close();
-    if (this.header === null) throw new Failure({ code: 'wrong-format', detail: 'Brak nagłówka JPK.' });
+    if (this.header === null || this.format === null) {
+      throw new Failure({ code: 'wrong-format', detail: 'Brak nagłówka JPK.' });
+    }
+    const source: SourceFile = { name, sha256, kind: this.format.kind };
     return {
       source,
       header: this.header,
       accounts: this.accounts,
-      entries: this.entries.map(({ entry, lines }) => ({ ...entry, lines })),
+      entries: this.entries.map(({ entry, lines }) => ({ ...this.withCounterparty(entry), lines })),
       unassignedLines: this.unassigned,
       lineRecords: this.lineRecords,
       control: this.control,
@@ -205,17 +281,18 @@ class JpkKrReader {
 
   private open(tag: SaxesTagNS): void {
     this.text = '';
-    this.depth += 1;
-    if (this.depth === 1) {
+    this.path.push(tag.local);
+    const depth = this.path.length;
+    if (depth === 1) {
       if (tag.local !== 'JPK') throw new Failure({ code: 'wrong-format', detail: `Korzeń <${tag.name}>.` });
       this.rootSeen = true;
       this.rootUri = tag.uri;
-    } else if (this.depth === 2 && RECORDS.has(tag.local)) {
+    } else if (this.startsRecord(tag.local, depth)) {
       if (this.header === null && tag.local !== 'Naglowek') {
         throw new Failure({ code: 'wrong-format', detail: 'Brak nagłówka JPK na początku pliku.' });
       }
-      this.record = { name: tag.local, fields: new Map() };
-    } else if (tag.local === 'KodFormularza' && this.record?.name === 'Naglowek') {
+      this.records.push({ name: tag.local, depth, fields: new Map(), lines: [] });
+    } else if (tag.local === 'KodFormularza' && this.records.at(-1)?.name === 'Naglowek') {
       this.formAttributes = {
         systemCode: tag.attributes['kodSystemowy']?.value ?? '',
         schemaVersion: tag.attributes['wersjaSchemy']?.value ?? '',
@@ -223,21 +300,37 @@ class JpkKrReader {
     }
   }
 
+  private startsRecord(local: string, depth: number): boolean {
+    if (depth === 2) {
+      const kind = this.format?.kind;
+      return (kind === 'jpk-kr' ? KR_RECORDS : kind === 'jpk-kr-pd' ? PD_RECORDS : ANY_RECORDS).has(local);
+    }
+    if (depth !== 3 || this.format?.kind !== 'jpk-kr-pd') return false;
+    const parent = this.path[1];
+    return (parent === 'ZOiS' && ZOIS_VARIANT.test(local)) || (parent === 'Dziennik' && local === 'KontoZapis');
+  }
+
   private close(tag: SaxesTagNS): void {
-    this.depth -= 1;
-    const record = this.record;
-    if (record === null) return;
-    if (this.depth > 1) {
+    const depth = this.path.length;
+    this.path.pop();
+    const record = this.records.at(-1);
+    if (record === undefined) return;
+    if (depth === record.depth) {
+      this.records.pop();
+      this.store(record, this.records.at(-1));
+    } else {
       record.fields.set(tag.local, this.text.trim());
-    } else if (this.depth === 1) {
-      this.record = null;
-      this.store(record.name, record.fields);
     }
     this.text = '';
   }
 
-  private store(name: string, f: Fields): void {
-    switch (name) {
+  private store(record: OpenRecord, parent: OpenRecord | undefined): void {
+    const f = record.fields;
+    if (ZOIS_VARIANT.test(record.name)) {
+      this.accounts.push(this.readPdAccount(f));
+      return;
+    }
+    switch (record.name) {
       case 'Naglowek':
         this.header = this.readHeader(f);
         break;
@@ -248,11 +341,25 @@ class JpkKrReader {
       case 'ZOiS':
         this.accounts.push(this.readAccount(f));
         break;
+      case 'Kontrahent':
+        this.addCounterparty(f);
+        break;
       case 'Dziennik':
-        this.addEntry(f);
+        if (this.format?.kind === 'jpk-kr-pd') this.addPdEntry(f, record.lines);
+        else this.addEntry(f);
         break;
       case 'KontoZapis':
-        this.addLines(f);
+        if (parent) parent.lines.push(...this.readPdLines(f));
+        else this.addLines(f);
+        break;
+      case 'Ctrl':
+        this.control = {
+          journalCount: this.integer(f, 'C_1'),
+          journalAmountSum: this.amount(f, 'C_2'),
+          lineCount: this.integer(f, 'C_3'),
+          debitSum: this.amount(f, 'C_4'),
+          creditSum: this.amount(f, 'C_5'),
+        };
         break;
       case 'DziennikCtrl':
         this.control = {
@@ -278,14 +385,17 @@ class JpkKrReader {
       throw new Failure({ code: 'wrong-format', detail: `KodFormularza ${formCode || '(brak)'}.` });
     }
     const { systemCode, schemaVersion } = this.formAttributes;
+    const format = FORMATS.find((candidate) => candidate.namespace === this.rootUri);
     if (
-      formCode !== 'JPK_KR' ||
-      systemCode !== JPK_KR_SYSTEM_CODE ||
-      schemaVersion !== JPK_KR_SCHEMA_VERSION ||
-      this.rootUri !== JPK_KR_NAMESPACE
+      format === undefined ||
+      !this.accepted.includes(format.kind) ||
+      formCode !== format.formCode ||
+      systemCode !== format.systemCode ||
+      schemaVersion !== format.schemaVersion
     ) {
       throw new Failure({ code: 'unsupported-version', found: `${systemCode || formCode} ${schemaVersion}`.trim() });
     }
+    this.format = format;
     return {
       systemCode,
       schemaVersion,
@@ -309,6 +419,92 @@ class JpkKrReader {
     };
   }
 
+  /** `ZOiS1`…`ZOiSn` różnią się tylko znacznikami `S_12_x`; kwoty mają ten sam układ. */
+  private readPdAccount(f: Fields): AccountBalance {
+    return {
+      account: this.required(f, 'S_1'),
+      openingDebit: this.amount(f, 'S_4'),
+      openingCredit: this.amount(f, 'S_5'),
+      turnoverDebit: this.amount(f, 'S_6'),
+      turnoverCredit: this.amount(f, 'S_7'),
+      closingDebit: this.amount(f, 'S_10'),
+      closingCredit: this.amount(f, 'S_11'),
+    };
+  }
+
+  private addCounterparty(f: Fields): void {
+    const code = this.required(f, 'T_1');
+    const party = { country: f.get('T_2') || null, taxId: f.get('T_3') || null };
+    if (!this.counterparties.has(code)) {
+      this.counterparties.set(code, party);
+      return;
+    }
+    // Ten sam kod z innymi danymi: nie zgadujemy, które są właściwe.
+    const known = this.counterparties.get(code);
+    if (known?.country !== party.country || known.taxId !== party.taxId) this.counterparties.set(code, null);
+  }
+
+  /** NIP i numer podatkowy kontrahenta z węzła `Kontrahent`; nieznany kod zostawia `null`. */
+  private withCounterparty(entry: Omit<JournalEntry, 'lines'>): Omit<JournalEntry, 'lines'> {
+    const party = entry.counterparty === null ? null : this.counterparties.get(entry.counterparty);
+    if (!party?.taxId) return entry;
+    let counterpartyNip: Nip | null = null;
+    if (party.country === null || party.country === 'PL') {
+      const nip = normalizeNip(party.taxId);
+      counterpartyNip = nip.ok ? nip.value.nip : null;
+    }
+    return { ...entry, counterpartyNip, counterpartyTaxId: party.taxId };
+  }
+
+  private addPdEntry(f: Fields, lines: EntryLine[]): void {
+    const documentNo = this.required(f, 'D_4');
+    this.entries.push({
+      entry: {
+        journalNo: this.required(f, 'D_1'),
+        documentNo,
+        documentNoKey: documentNumberKey(documentNo),
+        documentKind: f.get('D_5') || null,
+        operationDate: this.optionalDate(f, 'D_6'),
+        documentDate: this.optionalDate(f, 'D_7'),
+        bookingDate: this.date(f, 'D_8'),
+        counterparty: f.get('D_3') || null,
+        counterpartyNip: null,
+        counterpartyTaxId: null,
+        ksefNumber: f.get('D_12') || null,
+        description: f.get('D_10') ?? '',
+        amount: this.amount(f, 'D_11'),
+      },
+      lines,
+    });
+  }
+
+  /** `KontoZapis` JPK_KR_PD: jedno konto (`Z_3`), kwota Winien (`Z_4`) i/lub Ma (`Z_7`). */
+  private readPdLines(f: Fields): EntryLine[] {
+    this.lineRecords += 1;
+    const account = this.required(f, 'Z_3');
+    const lines: EntryLine[] = [];
+    const sides = [
+      ['Z_4', 'Z_5', 'Z_6'],
+      ['Z_7', 'Z_8', 'Z_9'],
+    ] as const;
+    for (const [amountName, foreignName, currencyName] of sides) {
+      if (!f.has(amountName)) {
+        if (f.has(foreignName) || f.has(currencyName)) this.fail(amountName, null);
+        continue;
+      }
+      const amount = this.amount(f, amountName);
+      const zero = toGr(0);
+      lines.push({
+        account,
+        debit: amountName === 'Z_4' ? amount : zero,
+        credit: amountName === 'Z_7' ? amount : zero,
+        currency: f.get(currencyName) || null,
+        foreignAmount: f.has(foreignName) ? this.amount(f, foreignName) : null,
+      });
+    }
+    return lines.length > 0 ? lines : this.fail('Z_4', null);
+  }
+
   private addEntry(f: Fields): void {
     const journalNo = this.required(f, 'NrZapisuDziennika');
     const documentNo = this.required(f, 'NrDowoduKsiegowego');
@@ -323,6 +519,7 @@ class JpkKrReader {
         bookingDate: this.date(f, 'DataKsiegowania'),
         counterparty: null,
         counterpartyNip: null,
+        counterpartyTaxId: null,
         ksefNumber: null,
         description: f.get('OpisOperacji') ?? '',
         amount: this.amount(f, 'DziennikKwotaOperacji'),
