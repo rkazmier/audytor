@@ -1,6 +1,6 @@
 import { err, ok, type Result } from './result';
 
-/** Znormalizowany numer dokumentu: klucz porównania, nie tekst do pokazania. */
+/** Znormalizowany numer dokumentu: klucz wyszukiwania faktury. Nie rozstrzyga o zgodności numerów. */
 export type DocumentNumberKey = string & { readonly __brand: 'DocumentNumberKey' };
 
 /** NIP: dokładnie 10 cyfr. */
@@ -9,9 +9,10 @@ export type Nip = string & { readonly __brand: 'Nip' };
 const SEPARATORS = /[\s/\\\-_.]+/;
 
 /**
- * Klucz numeru dokumentu: wielkie litery, separatory zamienione na `/`, bez zer wiodących w członach.
- * `fs 2-04-2026` i `FS/2/04/2026` dają ten sam klucz; separatory zostają, więc
- * `FS/1/12/2026` i `FS/11/2/2026` są różne. Pusty numer daje `null`.
+ * Klucz wyszukiwania: wielkie litery, separatory zamienione na `/`, bez zer wiodących w członach.
+ * `fs 2-04-2026` i `FS/2/04/2026` dają ten sam klucz, więc fakturę da się wskazać, ale numery
+ * NIE są zgodne: o zgodności decyduje `sameDocumentNumber`. Separatory zostają, więc
+ * `FS/1/12/2026` i `FS/11/2/2026` mają różne klucze. Pusty numer daje `null`.
  */
 export function documentNumberKey(raw: string): DocumentNumberKey | null {
   const parts = raw
@@ -22,9 +23,13 @@ export function documentNumberKey(raw: string): DocumentNumberKey | null {
   return parts.length === 0 ? null : (parts.join('/') as DocumentNumberKey);
 }
 
+/**
+ * Zgodność numerów: identyczny zapis, bez spacji na początku i końcu.
+ * Inna wielkość liter, separator lub zero wiodące to niezgodność do wyjaśnienia przez biegłego.
+ */
 export function sameDocumentNumber(a: string, b: string): boolean {
-  const keyA = documentNumberKey(a);
-  return keyA !== null && keyA === documentNumberKey(b);
+  const left = a.trim();
+  return left !== '' && left === b.trim();
 }
 
 export type NipWarning = 'checksum';
