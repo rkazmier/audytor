@@ -1,0 +1,11 @@
+<a class="skip-link" href="#main">{{ t.app.skipToContent }}</a>
+<header class="app-header">
+  <span class="app-name" translate="no">{{ t.app.name }}</span>
+</header>
+<main id="main" class="start">
+  <h1 class="start-title">{{ t.app.tagline }}</h1>
+  <p class="start-empty">{{ t.app.emptyState }}</p>
+  <p class="engine-status" [class.engine-status--error]="engine().kind === 'error'" role="status">
+    {{ engineText() }}
+  </p>
+</main>
