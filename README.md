@@ -30,6 +30,11 @@ Agentów uruchamiają tylko zgłoszenia i komentarze właściciela. Nie dodawaj 
 Brak pliku LICENSE jest celowy: kod można czytać, ale nie udzielamy licencji na jego użycie.
 Po zmianie na prywatne sprawdź limit minut Actions i ochronę gałęzi `main`.
 
+## Aplikacja w sieci
+
+https://rkazmier.github.io/audytor/ — aktualizuje się po każdym merge zmieniającym aplikację. Używaj tylko danych fikcyjnych.
+Jednorazowo: Settings → Pages → Source: **GitHub Actions**.
+
 ## Dokumenty
 
 `CLAUDE.md` zasady agentów · `docs/process.md` przebieg pracy · `docs/architecture.md` budowa · `docs/specs/` wymagania
