@@ -29,7 +29,7 @@ Liczby pochodzą z `test-data/expected/`.
 - **AC-9**: Sprawdzane są: liczby wierszy i sumy kontrolne, Winien = Ma w całości i w każdym zapisie, zgodność zapisów z obrotami kont, luki i powtórzenia numerów, zgodność dat księgowania z okresem.
 - **AC-10**: `JPK_KR_2026_niekompletny.xml`: 584 wiersze zamiast 585, różnica 23 054,43 zł, wskazany zapis `1/SP/07/2026` i konto `730-1`. Dalsza praca wymaga decyzji biegłego z uzasadnieniem.
 - **AC-11**: Kontrola, której nie da się wykonać w danym formacie, ma wynik „niesprawdzone”, a nie „zaliczone”. Wynik „niesprawdzone” też wymaga decyzji biegłego z uzasadnieniem przed dalszą pracą (decyzja właściciela, PR #23).
-  Luki w numeracji: numer `liczba/seria` (np. `7/SP/03/2026`), w każdej serii numery od 1 bez przerw; inna postać numeru daje „niesprawdzone”. Kolejne brakujące numery są zgłaszane jako jeden zakres.
+  Luki w numeracji: numer `liczba/seria` (np. `7/SP/03/2026`), w każdej serii numery od 1 bez przerw; inna postać numeru (także zera wiodące, np. `01/SP/03/2026`, i numer `0`) daje „niesprawdzone”. Ten sam niezbilansowany zapis może pojawić się jako `unbalanced` w kilku kontrolach (sumy Wn/Ma i bilans zapisu), bo tłumaczy każdą z tych niezgodności. Kolejne brakujące numery są zgłaszane jako jeden zakres.
 
 ### Zbiór i próba
 - **AC-12**: Konta `700-1` i `730-1` dają 127 pozycji w 126 zapisach, razem 7 236 646,34 zł.

@@ -267,8 +267,12 @@ function duplicateFindings(entries: readonly JournalEntry[]): ControlFinding[] {
     .map(([journalNo, count]) => finding('duplicate-number', journalNo, null, 1, count));
 }
 
-/** Numer `liczba/seria` (np. `7/SP/03/2026`): w każdej serii numery od 1 bez przerw. */
-const NUMBERED = /^(\d+)\/(.+)$/;
+/**
+ * Numer `liczba/seria` (np. `7/SP/03/2026`): w każdej serii numery od 1 bez przerw.
+ * Liczba bez zer wiodących i różna od 0: `01/SP` albo `0/SP` daje „niesprawdzone”, bo `01/SP` i `1/SP`
+ * byłyby tym samym numerem w serii, a kontrola duplikatów porównuje tekst i powtórzenia by nie wykryła.
+ */
+const NUMBERED = /^([1-9]\d*)\/(.+)$/;
 
 function numberGapCheck(entries: readonly JournalEntry[]): LedgerCheck {
   const series = new Map<string, Set<number>>();

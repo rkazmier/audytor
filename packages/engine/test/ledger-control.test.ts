@@ -224,4 +224,39 @@ describe('ledger control', () => {
       { code: 'number-gap', journalNo: '2/SP/01/2026', account: null, expected: 2, actual: 999999998, differenceGr: null },
     ]);
   });
+
+  it.each(['01/SP/01/2026', '0/SP/01/2026'])('AC-11: number %s is "not-checked", not hidden in the series', (no) => {
+    const report = controlLedger(input([entry('1/SP/01/2026', '2026-01-02', 10, 10), entry(no, '2026-01-03', 10, 10)]));
+
+    expect(check(report, 'number-gaps')).toMatchObject({ result: 'not-checked', notCheckedReason: 'unknown-numbering' });
+  });
+
+  it('AC-9: lines without an entry header fail entry balance and count in sums and turnover', () => {
+    const base = input([entry('1/SP/01/2026', '2026-01-02', 100, 100)]);
+    const line = { account: '700-1', debit: toGr(0), credit: toGr(5), currency: null, foreignAmount: null };
+    const report = controlLedger({ ...base, unassignedLines: [{ journalNo: '9/SP/01/2026', line }] });
+
+    expect(check(report, 'entry-balance').findings).toEqual([
+      { code: 'unassigned-line', journalNo: '9/SP/01/2026', account: '700-1', expected: null, actual: null, differenceGr: null },
+    ]);
+    expect(check(report, 'ledger-balance').findings).toMatchObject([{ expected: 100, actual: 105, differenceGr: -5 }]);
+    expect(report.journalNos).toEqual(['9/SP/01/2026']);
+  });
+
+  it('AC-9: control totals that differ from the file fail with the difference', () => {
+    const entries = [entry('1/SP/01/2026', '2026-01-02', 100, 100), entry('2/SP/01/2026', '2026-01-03', 70, 60)];
+    const report = controlLedger({
+      ...input(entries.map((e) => ({ ...e, amount: toGr(100) }))),
+      control: { journalCount: 3, journalAmountSum: toGr(250), lineCount: 4, debitSum: toGr(170), creditSum: toGr(170) },
+    });
+
+    expect(check(report, 'line-count').result).toBe('passed');
+    expect(check(report, 'debit-sum').result).toBe('passed');
+    expect(check(report, 'journal-count').findings).toMatchObject([{ code: 'count-mismatch', expected: 3, actual: 2 }]);
+    expect(check(report, 'amount-sum').findings).toMatchObject([{ code: 'sum-mismatch', differenceGr: 50 }]);
+    expect(check(report, 'credit-sum').findings).toEqual([
+      { code: 'sum-mismatch', journalNo: null, account: null, expected: 170, actual: 160, differenceGr: 10 },
+      { code: 'unbalanced', journalNo: '2/SP/01/2026', account: null, expected: 70, actual: 60, differenceGr: 10 },
+    ]);
+  });
 });
