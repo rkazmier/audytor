@@ -17,6 +17,10 @@ Jeśli system sprawdza cyfrę kontrolną NIP, powinien pokazać ostrzeżenie, al
 3_Oczekiwane_wyniki
   Oczekiwane_wyniki.xlsx               19 przypadków, wyniki kontroli ksiąg i oczekiwane próby
 
+4_Faktury_KSeF
+  93 faktury XML FA(3), te same co PDF z numerem KSeF. Nazwa pliku to numer KSeF.
+  Trzy pliki (faktura_01-03.xml) celowo nie mają numeru w nazwie. Wyniki: expected/ksef-invoices.json
+
 PRZYJĘTE ZASADY
 - Miesiąc ujęcia w księgach to data księgowania (DataKsiegowania, pole D_8).
 - Porównuje się go z datą sprzedaży; gdy jej brak, z datą wystawienia.
@@ -27,3 +31,4 @@ PRZYJĘTE ZASADY
 OGRANICZENIE
 JPK_KR sprawdzono schematem XSD. JPK_KR_PD zbudowano według opisu schematu 1-1,
 ale nie sprawdzono go pełnym plikiem XSD. Węzeł RPD zawiera same zera.
+Faktury FA(3) zbudowano według broszury Ministerstwa Finansów, bez sprawdzenia plikiem XSD.

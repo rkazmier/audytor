@@ -11,5 +11,8 @@
 | Klucz numeru dokumentu | `documentNumberKey` | Służy tylko do znalezienia faktury; zgodność numerów sprawdza `sameDocumentNumber` |
 | Miesiąc ujęcia | `bookingMonth` | Miesiąc z daty księgowania (`DataKsiegowania`, D_8) |
 | Zgodna / Różnica / Brak dokumentu / Nieczytelna | `match` / `difference` / `missing` / `unreadable` | Propozycja statusu |
+| Ustalenie | `Finding` | Propozycja wyjątku z dowodem; nie jest decyzją |
+| Dowód | `Evidence` | Wskazanie zapisu, pola dokumentu lub uruchomienia narzędzia |
+| Wpis dziennika wykonań | `RunRecord` | Jedno uruchomienie narzędzia silnika |
 | Zniekształcenie | `misstatement` | Zatwierdzony wpływ błędu na przychody roku; plus = zawyżenie |
 | Kwota niewyjaśniona | `unexplained` | Brak dowodu; nie jest jeszcze błędem |

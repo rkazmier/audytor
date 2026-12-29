@@ -16,6 +16,9 @@ Faktury PDF ──► tekst z położeniem ──► pola faktury ────�
 | `control` | Kontrola kompletności ksiąg |
 | `sampling` | Zbiór przychodów i metody doboru |
 | `pdf` | Tekst z położeniem, pola faktury |
+| `import-ksef` | Faktury XML FA(3) (SPEC-003) |
+| `tools` | Rejestr narzędzi i dziennik wykonań (SPEC-002) |
+| `findings` | Wspólny format ustaleń z dowodami (SPEC-002) |
 | `matching` | Dopasowanie zapisu do dokumentu, propozycja statusu |
 | `misstatements` | Zniekształcenia i progi |
 | `workpaper` | Eksport Excel |
@@ -36,6 +39,8 @@ Moduły zależą tylko od `core`; łączy je warstwa `pipeline`. Interfejs rozma
 | `Document` | plik, czytelność, pola faktury |
 | `DocumentField` | wartość, surowy tekst, strona, położenie, reguła odczytu |
 | `Comparison` | zapis, dokument, wyniki kontroli, rodzaj wyjątku, propozycja statusu |
+| `RunRecord` | numer, narzędzie i wersja, SHA-256 plików i wyniku, parametry, zakończenie, kto, kiedy |
+| `Finding` | obszar, rodzaj wyjątku, kwoty, dowody, autor propozycji |
 | `Decision` | zatwierdzona / do wyjaśnienia / odrzucona, kto, kiedy, komentarz |
 
 Czas i osobę do `Decision` przekazuje interfejs; silnik ich nie odczytuje.
