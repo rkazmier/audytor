@@ -1,5 +1,6 @@
-# Kolejka zadań: po merge specyfikacji lub implementacji przenosi najstarsze zadanie
+# Kolejka zadań: po merge specyfikacji lub implementacji przenosi pierwsze zadanie
 # z `backlog` do `ready-for-dev` (co uruchamia Implementatora). Zawsze tylko jedno naraz.
+# Kolejność: numer issue; wiersz `Przed zadaniem: #N` w treści wstawia zadanie tuż przed #N.
 # Można też uruchomić ręcznie z zakładki Actions.
 name: "Kolejka: następne zadanie"
 
@@ -33,7 +34,9 @@ jobs:
           fi
           # Repo publiczne: tylko zadania właściciela albo utworzone przez agenta.
           next=$(gh api --paginate "repos/$REPO/issues?state=open&labels=backlog&sort=created&direction=asc&per_page=100" \
-                   | jq -rs --arg owner "$OWNER" 'add | map(select((.pull_request | not) and (.user.login == $owner or .user.login == "claude[bot]"))) | .[0].number // empty')
+                   | jq -rs --arg owner "$OWNER" 'add | map(select((.pull_request | not) and (.user.login == $owner or .user.login == "claude[bot]")))
+                       | sort_by(((.body // "" | capture("(^|\\n)Przed zadaniem: #(?<n>[0-9]+)")? | (.n | tonumber) - 0.5) // .number), .number)
+                       | .[0].number // empty')
           if [ -z "$next" ]; then
             echo "Kolejka backlog jest pusta."
             exit 0

@@ -1,6 +1,6 @@
 # Audytor — zasady dla agentów
 
-Narzędzie dla biegłych rewidentów. Wczytuje księgi (JPK_KR, JPK_KR_PD, Excel) i faktury PDF,
+Narzędzie dla biegłych rewidentów. Wczytuje księgi (JPK_KR, JPK_KR_PD, Excel) i faktury PDF oraz XML z KSeF,
 dobiera próbę przychodów, porównuje zapisy z dokumentami i tworzy arkusz roboczy Excel.
 
 Właściciel produktu: @rkazmier. Odpowiada na pytania i merguje PR-y. Zasady badania zatwierdza biegły rewident.
@@ -33,6 +33,7 @@ Wywołuj je narzędziem `Skill`. Wyjątek od ich ustaleń tylko po decyzji wła�
 
 - Kwoty to liczby całkowite w groszach (`Gr`), nigdy ułamki. Przekroczenie bezpiecznej liczby całkowitej = błąd.
 - Daty to tekst `RRRR-MM-DD`. Bez stref czasowych.
+- Nowy moduł silnika rejestruje swoje narzędzie i zwraca wyjątki jako `Finding` z dowodem (SPEC-002).
 - Silnik jest deterministyczny: ten sam plik i parametry dają ten sam wynik. Bez `Math.random` i `Date.now`.
 - Plik źródłowy jest niezmienny; zapisujemy jego SHA-256. Każda konwersja trafia do historii.
 - Każda wartość z dokumentu ma źródło: plik, stronę i położenie. Wartości niepewnej nie zgadujemy.

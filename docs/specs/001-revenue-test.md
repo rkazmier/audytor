@@ -7,7 +7,7 @@
 Biegły sprawdza, czy zapisy przychodów mają pokrycie w fakturach: we właściwej kwocie, okresie i u właściwego kontrahenta.
 
 ## 2. Zakres
-**W zakresie:** JPK_KR (1), JPK_KR_PD (1) wersja 1-1, Excel, PDF z warstwą tekstową, przychody, eksport arkusza.
+**W zakresie:** JPK_KR (1), JPK_KR_PD (1) wersja 1-1, Excel, PDF z warstwą tekstową, faktury XML z KSeF (SPEC-003), dziennik wykonań i ustalenia (SPEC-002), przychody, eksport arkusza.
 **Poza zakresem:** skany (OCR), sprzedaż niezaksięgowana, inne obszary, konta użytkowników, AI, automatyczne liczenie istotności, prognoza błędu na zbiór.
 
 ## 3. Kryteria akceptacji
