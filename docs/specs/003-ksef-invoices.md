@@ -21,7 +21,7 @@ Liczby pochodzą z `test-data/expected/ksef-invoices.json`.
 - **AC-49**: Kwota netto w PLN dla waluty obcej to kwota razy `KursWaluty`, oznaczona jako wyliczona. Brak kursu albo różne kursy w wierszach: pole puste z powodem.
 - **AC-50**: Numeru KSeF nie ma w treści faktury. Odczytujemy go z nazwy pliku, jeśli ma pełną budowę numeru. 3 pliki `faktura_01`–`03.xml` nie mają go w nazwie: pole jest puste z powodem, a kontrola numeru KSeF ma wynik „niesprawdzone”.
 - **AC-51**: Zła suma kontrolna numeru KSeF (CRC-8, wielomian 0x07) to ostrzeżenie, nie odmowa. W zestawie testowym sumy są celowo nieprawdziwe.
-- **AC-52**: Inna wersja struktury, uszkodzony XML i XML niebędący fakturą mają osobne komunikaty; pozostałe pliki są wczytane. Deklaracja DTD lub encje w pliku powodują jego odrzucenie.
+- **AC-52**: Inna wersja struktury, uszkodzony XML i XML niebędący fakturą mają osobne komunikaty; pozostałe pliki są wczytane. Deklaracja DTD lub encje w pliku powodują jego odrzucenie. Błędne pliki do AC-47, AC-48, AC-49 i AC-52 testy tworzą w pamięci; w zestawie testowym wszystkie faktury są poprawne.
 - **AC-53**: Plik XML i PDF z tym samym numerem KSeF to jeden dokument z dwoma plikami. Bez numeru KSeF łączy je ten sam numer faktury i NIP sprzedawcy. Wartości pochodzą z XML, a każda różnica między plikami jest pokazana.
 - **AC-54**: Cały zbiór z JPK_KR_PD daje takie same wyniki jak w AC-26 (112, 11, 3) w dwóch układach: 93 faktury XML zamiast odpowiadających im PDF oraz wszystkie PDF razem z XML. Test dopisuje zadanie porównania, gdy powstanie; to zadanie sprawdza zgodność pól i łączenie plików.
 - **AC-55**: Przy dokumencie z XML jest informacja: „Pliku nie potwierdzono w KSeF”.
