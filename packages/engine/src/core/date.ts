@@ -9,6 +9,8 @@ export type YearMonth = string & { readonly __brand: 'YearMonth' };
 export type DateError = 'empty' | 'invalid';
 
 const ISO = /^(\d{4})-(\d{2})-(\d{2})$/;
+/** Rok na początku z innym separatorem (`2026/01/15`, `2026.01.15`), jak w wydrukach z systemów FK. */
+const YEAR_FIRST = /^(\d{4})([./])(\d{2})\2(\d{2})$/;
 /** Zapis polski: dzień, miesiąc, rok (`05.02.2026`, `5-2-2026`, `05/02/2026`). */
 const DAY_FIRST = /^(\d{1,2})([./-])(\d{1,2})\2(\d{4})$/;
 
@@ -17,7 +19,7 @@ const EXCEL_FIRST_RELIABLE_SERIAL = 61;
 /** Dzień 1899-12-30 jako numer dnia od 1970-01-01. */
 const EXCEL_EPOCH_DAYS = -25569;
 
-/** Odczytuje datę z tekstu (`RRRR-MM-DD` lub `DD.MM.RRRR`) albo z numeru dnia Excela (system 1900). */
+/** Odczytuje datę z tekstu (`RRRR-MM-DD`, `RRRR/MM/DD` lub `DD.MM.RRRR`) albo z numeru dnia Excela (system 1900). */
 export function parseDate(input: string | number): Result<IsoDate, DateError> {
   if (typeof input === 'number') {
     if (!Number.isSafeInteger(input) || input < EXCEL_FIRST_RELIABLE_SERIAL) return err('invalid');
@@ -27,6 +29,8 @@ export function parseDate(input: string | number): Result<IsoDate, DateError> {
   if (text === '') return err('empty');
   const iso = ISO.exec(text);
   if (iso) return build(Number(iso[1]), Number(iso[2]), Number(iso[3]));
+  const yearFirst = YEAR_FIRST.exec(text);
+  if (yearFirst) return build(Number(yearFirst[1]), Number(yearFirst[3]), Number(yearFirst[4]));
   const dayFirst = DAY_FIRST.exec(text);
   if (dayFirst) return build(Number(dayFirst[4]), Number(dayFirst[3]), Number(dayFirst[1]));
   return err('invalid');
