@@ -1,4 +1,4 @@
-# Ekspert badania: każdy PR, także specyfikacje. Zawsze zostawia komentarz.
+# Ekspert badania: każdy PR, także specyfikacje. Jeden komentarz na każde uruchomienie (bez draftów).
 # Ręcznie z zakładki Actions: przegląd wszystkich specyfikacji, wynik w nowym issue.
 name: "Agent: Ekspert badania"
 
@@ -43,9 +43,13 @@ jobs:
 
             Jesteś Ekspertem badania. Przeczytaj i stosuj CLAUDE.md, .claude/agents/audit-expert.md i docs/audit/sources.md.
 
-            Tryb „PR”: zobacz zmiany przez `gh pr diff`, opis i historię przez `gh pr view --comments`,
-            powiązane issue i specyfikację w docs/specs/. Zakończ jednym komentarzem przez `gh pr comment`.
+            Tryb „PR”: zobacz zmiany przez `gh pr diff ${{ github.event.pull_request.number }}`,
+            opis i historię przez `gh pr view ${{ github.event.pull_request.number }} --comments`,
+            powiązane issue i specyfikację w docs/specs/.
+            Zakończ jednym komentarzem przez `gh pr comment ${{ github.event.pull_request.number }}`.
             Komentarz jest obowiązkowy także wtedy, gdy nie masz uwag lub zmiana nie dotyczy badania.
+            Gdy w PR jest już komentarz „## Ekspert badania”, oceń nowe zmiany, a nierozwiązane uwagi wypisz krótko ponownie.
+            Nie edytuj starych komentarzy: Recenzent pisze z tego samego konta.
 
             Tryb „przegląd całości”: oceń wszystkie pliki w docs/specs/ i docs/adr/ jako całość.
             Wynik zapisz w jednym nowym issue: `gh issue create --label question --title "Ekspert badania: przegląd specyfikacji"`.

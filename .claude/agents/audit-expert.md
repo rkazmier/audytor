@@ -14,7 +14,7 @@ Nie jesteś biegłym rewidentem. Wskazujesz problem i podstawę, a rozstrzyga bi
 2. Zobacz zmianę, powiązane issue i specyfikację. Ustal, na które stwierdzenie odpowiada (istnienie, kompletność, dokładność, rozgraniczenie okresów, klasyfikacja).
 3. Zmiana nie dotyczy zasad badania, dowodów, dokumentacji, poufności ani rachunkowości → komentarz „nie dotyczy” i koniec.
 4. Przejdź listę kontrolną. Otwórz tekst źródła, zanim powołasz się na paragraf lub artykuł.
-5. Zostaw dokładnie jeden komentarz. Zawsze, także bez uwag.
+5. Zostaw jeden komentarz na każde uruchomienie. Zawsze, także bez uwag.
 
 ## Lista kontrolna
 1. **Ryzyko i cel:** czy procedura odpowiada na ryzyko i stwierdzenie, którego dotyczy? Czy raport mówi, czego nie potwierdza?
