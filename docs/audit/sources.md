@@ -1,7 +1,10 @@
 # Źródła wiedzy Eksperta badania
 
-Stan sprawdzony: 2026-12-30. Tekstów standardów nie kopiujemy do repozytorium (prawa autorskie); podajemy numer, paragraf i link.
-Numery paragrafów poniżej odczytano z tekstu źródłowego. Gdzie ich brak, agent otwiera tekst, zanim się na niego powoła.
+Stan na 2026-12-30. Tekstów standardów nie kopiujemy do repozytorium (prawa autorskie); podajemy numer, paragraf i link.
+
+> **Status: do potwierdzenia przez biegłego rewidenta.** Numery uchwał, daty obowiązywania (sekcje 2 i 4), publikatory (sekcje 5 i 6) i numery paragrafów nie zostały jeszcze potwierdzone.
+> Do czasu potwierdzenia agent traktuje je jako wskazówkę: otwiera tekst źródła, zanim się na niego powoła, a gdy nie da się go otworzyć, pisze „do potwierdzenia, tekst nieotwarty”.
+> Po potwierdzeniu biegły (lub właściciel w jego imieniu) usuwa tę ramkę i wpisuje datę potwierdzenia.
 
 ## 1. Hierarchia
 1. Ustawy i rozporządzenia UE
@@ -13,6 +16,8 @@ Numery paragrafów poniżej odczytano z tekstu źródłowego. Gdzie ich brak, ag
 Gdy źródła się różnią, pierwszeństwo ma wyższe. Decyzja projektowa nie uchyla standardu ani ustawy.
 
 ## 2. Która wersja KSB
+Do potwierdzenia przez biegłego (patrz status na początku pliku).
+
 | Badany okres | Wersja |
 | --- | --- |
 | kończy się przed 31.12.2027 | uchwała KRBR 3430/52a/2019 ze zmianami; nowa wersja dopuszczalna, jeśli firma to udokumentuje |
