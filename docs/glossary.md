@@ -11,6 +11,9 @@
 | Klucz numeru dokumentu | `documentNumberKey` | Służy tylko do znalezienia faktury; zgodność numerów sprawdza `sameDocumentNumber` |
 | Miesiąc ujęcia | `bookingMonth` | Miesiąc z daty księgowania (`DataKsiegowania`, D_8) |
 | Zgodna / Różnica / Brak dokumentu / Nieczytelna | `match` / `difference` / `missing` / `unreadable` | Propozycja statusu |
+| Kwota ze sprawozdania | `statementAmount` | Przychody wpisane przez biegłego ze sprawozdania finansowego |
+| Zgodność ze sprawozdaniem | `statementReconciliation` | Porównanie tej kwoty z sumą wybranych kont |
+| Mapowanie do sprawozdania | `statementMapping` | Przypisanie kont do pozycji sprawozdania; poza etapem 1. To nie jest mapowanie kolumn Excela (AC-8) |
 | Ustalenie | `Finding` | Propozycja wyjątku z dowodem; nie jest decyzją |
 | Dowód | `Evidence` | Wskazanie zapisu, pola dokumentu lub uruchomienia narzędzia |
 | Wpis dziennika wykonań | `RunRecord` | Jedno uruchomienie narzędzia silnika |
