@@ -19,7 +19,8 @@ Właściciel produktu: @rkazmier. Odpowiada na pytania i merguje PR-y. Zasady ba
 2. `test-data/expected/*.json` — oczekiwane wyniki. NIGDY nie zmieniaj ich po to, żeby test przeszedł.
 3. `docs/glossary.md` — pojęcia i ich nazwy w kodzie.
 4. `docs/architecture.md`, `docs/adr/` — architektura i decyzje. Nowa decyzja techniczna = nowy ADR.
-5. `DESIGN.md` — wygląd: tokeny, komponenty, teksty. Zgodny z `apps/web/src/styles/tokens.css`.
+5. `docs/audit/sources.md` — KSB, ustawy i standardy oraz ich wersje. Podstawa pracy Eksperta badania.
+6. `DESIGN.md` — wygląd: tokeny, komponenty, teksty. Zgodny z `apps/web/src/styles/tokens.css`.
 
 ## Skille projektu (`.claude/skills/`)
 
@@ -44,6 +45,7 @@ Wywołuj je narzędziem `Skill`. Wyjątek od ich ustaleń tylko po decyzji wła�
 
 - NIGDY nie merguj PR-ów i nie pushuj do `main`. Merge robi wyłącznie właściciel.
 - NIGDY nie zgaduj w sprawach zasad badania (progi, wzory, statusy, treść wniosków). Zadaj pytanie i zakończ pracę.
+- Werdykt ⛔ Eksperta badania rozstrzyga właściciel po odpowiedzi biegłego. Agent nie obchodzi go sam.
 - NIGDY nie dodawaj do repozytorium prawdziwych ksiąg, faktur ani danych klientów. Tylko dane fikcyjne z `test-data/`.
 - Aplikacja nie wysyła plików ani ich treści nigdzie. Żadnej analityki, zewnętrznych czcionek i CDN.
 - Repozytorium jest publiczne: w issue, PR, logach i kodzie nie ma danych klientów ani partnera.
