@@ -41,6 +41,14 @@ Liczby pochodzą z `test-data/expected/`.
 - **AC-17**: Metody można łączyć; pozycja wybrana kilka razy jest testowana raz i pamięta wszystkie powody. Zapis próby zawiera parametry i wersję algorytmu.
 - **AC-18**: Wynik doboru celowego i własnego jest oznaczony: „nie przenosić na cały zbiór”.
 
+### Zgodność zbioru ze sprawozdaniem
+Sprawdza, czy wybrane konta składają się na całą kwotę przychodów w sprawozdaniu, zanim biegły oprze na nich próbę. Pełne przypisanie kont do wszystkich pozycji sprawozdania jest poza zakresem etapu 1.
+- **AC-56**: Biegły wpisuje kwotę przychodów ze sprawozdania. System pokazuje sumę każdego wybranego konta, sumę razem i różnicę (sprawozdanie minus konta), z dokładnością do grosza.
+- **AC-57**: Dla kwoty 7 236 646,34 zł: `700-1` 3 621 796,80 zł, `730-1` 3 614 849,54 zł, różnica 0,00 zł, wynik „zaliczone”. Wynik jest taki sam dla JPK_KR, JPK_KR_PD i `Ksiegi_2026.xlsx`.
+- **AC-58**: Gdy wybrane jest tylko `700-1`, różnica wynosi 3 614 849,54 zł. Każda różnica, także 0,01 zł, daje wynik „niezaliczone” i jest pokazana. System nie dobiera kont, żeby ją usunąć.
+- **AC-59**: Bez kwoty ze sprawozdania wynik to „niesprawdzone”. Przy „niezaliczone” i „niesprawdzone” dalsza praca wymaga decyzji biegłego z uzasadnieniem, jak w AC-10 i AC-11.
+- **AC-60**: Zmiana wybranych kont lub kwoty unieważnia poprzedni wynik i decyzję; historia obu zostaje.
+
 ### Dokumenty
 - **AC-19**: 123 z 124 plików ma tekst; `dok_071.pdf` jest oznaczony jako skan.
 - **AC-20**: Numer, data wystawienia, data sprzedaży, NIP nabywcy, kwota netto, waluta, kwota netto w PLN, numer KSeF i numer faktury korygowanej są zgodne z `documents.json` dla wszystkich 123 plików.
@@ -69,3 +77,5 @@ Liczby pochodzą z `test-data/expected/`.
 | Czy porównywać datę sprzedaży, a wystawienia tylko przy jej braku? | Tak |
 | Czy wzór MUS i współczynnik 3,0 (95%, bez oczekiwanych błędów) są właściwe? | Tak, z możliwością wpisania własnych wartości |
 | Czy arkusz ma wszystkie potrzebne kolumny? | Układ z propozycji |
+| Czy różnica między kontami a sprawozdaniem ma wymagać uzasadnienia przed dalszą pracą? | Tak |
+| Czy sprawozdanie w tysiącach złotych wymaga osobnego progu na zaokrąglenia? | Nie; różnica jest pokazana, a biegły ją wyjaśnia |
