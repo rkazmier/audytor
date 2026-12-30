@@ -3,7 +3,9 @@
  * Silnik odpowiada na każdy komunikat; nieznany komunikat daje błąd, nie wyjątek.
  */
 
-export const ENGINE_VERSION = '0.1.0';
+import { ENGINE_VERSION } from './version';
+
+export { ENGINE_VERSION };
 
 export interface PingRequest {
   readonly type: 'ping';
