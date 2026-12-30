@@ -16,3 +16,5 @@
 | Wpis dziennika wykonań | `RunRecord` | Jedno uruchomienie narzędzia silnika |
 | Zniekształcenie | `misstatement` | Zatwierdzony wpływ błędu na przychody roku; plus = zawyżenie |
 | Kwota niewyjaśniona | `unexplained` | Brak dowodu; nie jest jeszcze błędem |
+| Profil mapowania | `MappingProfile` | Arkusz, wiersz nagłówków i kolumny pól zapisu (także część tekstu komórki, np. konto w opisie); JSON do ponownego użycia |
+| Pominięty wiersz | `SkippedRow` | Wiersz Excela poza danymi: tytuł, nagłówek, suma albo pusty; zawsze z powodem |
