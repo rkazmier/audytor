@@ -1,6 +1,6 @@
 # SPEC-003: Faktury XML z KSeF
 
-- Status: szkic (merge = zatwierdzenie). Pytania do biegłego: sekcja 4.
+- Status: szkic (merge = zatwierdzenie). Pytania do biegłego: sekcja 4. Zmiany po przeglądzie Eksperta badania (#37): AC-49, AC-50.
 - Decyzja: ADR-0006
 - Zadanie: „Silnik: faktury XML z KSeF”
 
@@ -18,8 +18,8 @@ Liczby pochodzą z `test-data/expected/ksef-invoices.json`.
 - **AC-46**: Każde pole ma źródło: plik i ścieżkę elementu XML. Wynik ma ten sam typ `Document` co PDF, więc porównanie nie rozróżnia formatu.
 - **AC-47**: Kwota netto to suma pól `P_13_*`. Na korekcie jest to różnica, także ujemna. Gdy wypełnione jest `P_13_11` (marża), kwota netto jest pusta z powodem.
 - **AC-48**: Data sprzedaży to `P_6`, a gdy go brak, jednakowa data `P_6A` ze wszystkich wierszy. Różne daty w wierszach albo `OkresFa`: pole puste z powodem. Gdy nie ma żadnej z tych dat, pole jest puste i obowiązuje AC-23.
-- **AC-49**: Kwota netto w PLN dla waluty obcej to kwota razy `KursWaluty`, oznaczona jako wyliczona. Brak kursu albo różne kursy w wierszach: pole puste z powodem.
-- **AC-50**: Numeru KSeF nie ma w treści faktury. Odczytujemy go z nazwy pliku, jeśli ma pełną budowę numeru. 3 pliki `faktura_01`–`03.xml` nie mają go w nazwie: pole jest puste z powodem, a kontrola numeru KSeF ma wynik „niesprawdzone”.
+- **AC-49**: Kwota netto w PLN dla waluty obcej to kwota razy `KursWaluty`, oznaczona jako wyliczona. Brak kursu albo różne kursy w wierszach: pole puste z powodem. `KursWaluty` to kurs według przepisów o VAT, a księgi stosują kurs według UoR art. 30 (do potwierdzenia przez biegłego, tekst nieotwarty). Gdy kwota w walucie jest zgodna, a w PLN nie, różnica ma kod wyjaśnienia `exchange-rate` (AC-71), jak w T09, i nie jest automatycznie zniekształceniem.
+- **AC-50**: Numeru KSeF nie ma w treści faktury. Odczytujemy go z nazwy pliku, jeśli ma pełną budowę numeru. 3 pliki `faktura_01`–`03.xml` nie mają go w nazwie: pole jest puste z powodem, a kontrola numeru KSeF ma wynik „niesprawdzone”. Numer odczytany z nazwy pliku ma źródło „nazwa pliku od jednostki” (AC-70), a nie ścieżkę elementu XML.
 - **AC-51**: Zła suma kontrolna numeru KSeF (CRC-8, wielomian 0x07) to ostrzeżenie, nie odmowa. W zestawie testowym sumy są celowo nieprawdziwe.
 - **AC-52**: Inna wersja struktury, uszkodzony XML i XML niebędący fakturą mają osobne komunikaty; pozostałe pliki są wczytane. Deklaracja DTD lub encje w pliku powodują jego odrzucenie. Błędne pliki do AC-47, AC-48, AC-49 i AC-52 testy tworzą w pamięci; w zestawie testowym wszystkie faktury są poprawne.
 - **AC-53**: Plik XML i PDF z tym samym numerem KSeF to jeden dokument z dwoma plikami. Bez numeru KSeF łączy je ten sam numer faktury i NIP sprzedawcy. Wartości pochodzą z XML, a każda różnica między plikami jest pokazana.

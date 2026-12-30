@@ -7,7 +7,7 @@
 | Zbiór | `Population` | Wszystkie pozycje przychodu w badanym okresie |
 | Istotność ogólna | `overallMateriality` | Próg dla sprawozdania jako całości |
 | Istotność wykonawcza | `performanceMateriality` | Próg do planowania testów i próby |
-| Próg błędów jawnie nieistotnych | `clearlyTrivialThreshold` | Poniżej błąd jest pokazany, ale nie sumowany |
+| Próg błędów jawnie nieistotnych | `clearlyTrivialThreshold` | Poniżej błąd jest pokazany i sumowany osobno (AC-68), ale nie wchodzi do sumy „od progu” |
 | Klucz numeru dokumentu | `documentNumberKey` | Służy tylko do znalezienia faktury; zgodność numerów sprawdza `sameDocumentNumber` |
 | Miesiąc ujęcia | `bookingMonth` | Miesiąc z daty księgowania (`DataKsiegowania`, D_8) |
 | Zgodna / Różnica / Brak dokumentu / Nieczytelna | `match` / `difference` / `missing` / `unreadable` | Propozycja statusu |
@@ -18,6 +18,13 @@
 | Dowód | `Evidence` | Wskazanie zapisu, pola dokumentu lub uruchomienia narzędzia |
 | Wpis dziennika wykonań | `RunRecord` | Jedno uruchomienie narzędzia silnika |
 | Zniekształcenie | `misstatement` | Zatwierdzony wpływ błędu na przychody roku; plus = zawyżenie |
-| Kwota niewyjaśniona | `unexplained` | Brak dowodu; nie jest jeszcze błędem |
+| Kwota niewyjaśniona | `unexplained` | Brak dowodu przed zamknięciem testu; przy zamknięciu procedura alternatywna albo zniekształcenie w pełnej kwocie (AC-66) |
+| Rodzaj zniekształcenia | `misstatementKind` | `factual` (faktyczne), `judgmental` (z osądu), `projected` (z projekcji); wybiera biegły |
+| Sygnał rozgraniczenia | `cutoffSignal` | Data z faktury w innym miesiącu lub roku niż księgowanie; nie jest błędem okresu, ocenia biegły |
+| Uzgodnienie zbioru MUS | `musReconciliation` | Zbiór = pozycje kluczowe + zbiór MUS + kwoty ujemne + zera |
+| Pozycja kluczowa | `keyItem` | Pozycja od progu wybrana przed MUS; poza zbiorem MUS i poza projekcją |
+| Przegląd | `review` | Kto, kiedy i w jakim zakresie przejrzał decyzję |
+| Pochodzenie pliku | `fileProvenance` | Kto, kiedy i jak przekazał plik źródłowy |
+| Wyłączenie spod progu | `trivialOverride` | Decyzja biegłego, że pozycja poniżej progu jest sumowana |
 | Profil mapowania | `MappingProfile` | Arkusz, wiersz nagłówków i kolumny pól zapisu (także część tekstu komórki, np. konto w opisie); JSON do ponownego użycia |
 | Pominięty wiersz | `SkippedRow` | Wiersz Excela poza danymi: tytuł, nagłówek, suma albo pusty; zawsze z powodem |

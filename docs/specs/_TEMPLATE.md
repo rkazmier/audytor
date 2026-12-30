@@ -11,6 +11,12 @@ Jedno-dwa zdania: jaki problem rozwiązujemy i dla kogo.
 **W zakresie:** …
 **Poza zakresem:** …
 
+**Stwierdzenia i podstawa KSB** (paragraf niesprawdzony w tekście: „do potwierdzenia przez biegłego”):
+
+| Stwierdzenie | Czy test je obejmuje | Podstawa |
+| --- | --- | --- |
+| Wystąpienie / kompletność / dokładność / rozgraniczenie / klasyfikacja | tak / częściowo / nie, i dlaczego | KSB …, ustawa … |
+
 ## 3. Role i uprawnienia
 | Rola | Widzi | Może zmienić |
 | --- | --- | --- |
