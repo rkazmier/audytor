@@ -10,3 +10,6 @@ test-results/
 *.projekt.json
 /dane-klientow/
 screenshots/
+
+# Teksty standardów pobierane dla Eksperta badania
+.audit-sources/
