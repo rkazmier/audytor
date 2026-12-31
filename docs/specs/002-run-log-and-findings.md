@@ -1,6 +1,6 @@
 # SPEC-002: Narzędzia silnika, dziennik wykonań i ustalenia
 
-- Status: szkic (merge = zatwierdzenie)
+- Status: szkic (merge = zatwierdzenie). Zmiany po przeglądzie Eksperta badania (#37): AC-41, AC-44, AC-71, AC-72.
 - Decyzja: ADR-0005
 - Zadania: „Silnik: rejestr narzędzi i dziennik wykonań”, „Silnik: wspólny format ustaleń”
 
@@ -25,7 +25,9 @@ Każdy krok badania ma znaną nazwę, wersję, wejście i wynik, a każde ustale
 - **AC-41**: Ustalenie (`Finding`) ma: stały identyfikator, obszar (na razie `revenue`), rodzaj wyjątku, kod wyjaśnienia z parametrami, kwotę wpływu w groszach, kwotę niewyjaśnioną w groszach, dowody oraz autora propozycji: reguła, agent albo biegły, z nazwą i wersją.
 - **AC-42**: Dowód wskazuje zapis księgi (plik, numer zapisu, konto), pole dokumentu (plik, pole, strona i położenie albo ścieżka XML) albo wpis dziennika wykonań. Ustalenia bez dowodu nie da się utworzyć.
 - **AC-43**: Ustalenie nie ma pola „zatwierdzone”. Zatwierdza wyłącznie `Decision` osoby (AC-29), a do tego czasu kwota nie wchodzi do sum, bez względu na autora propozycji.
-- **AC-44**: Dane z `cases.json` da się zapisać w tym formacie bez utraty rodzaju wyjątku i kwot. Powstaje 15 ustaleń (przypadki z wyjątkiem); T04, T12, T14 i T17 ich nie tworzą. Identyfikatory są takie same przy każdym uruchomieniu.
+- **AC-71**: Ustalenie z sygnałem rozgraniczenia (AC-23) nie ma proponowanej kwoty wpływu (pole puste, nie zero). Różnica wynikająca z kursu waluty (AC-49) ma wyjątek „Kwota” z kodem wyjaśnienia `exchange-rate`, z kursem z faktury i kursem wynikającym z księgi w parametrach.
+- **AC-72**: `Decision` zawiera: status (AC-29), kwotę zniekształcenia, rodzaj zniekształcenia (`factual`, `judgmental`, `projected`; AC-65), wyłączenie spod progu z uzasadnieniem (AC-69), przy pozycji bez dowodu rozstrzygnięcie zamknięcia (`alternative-procedure` z opisem i dowodem albo `full-misstatement`; AC-66), wykonawcę i czas oraz przegląd: przeglądający, czas i zakres (AC-67). Osobę i czas przekazuje wywołujący, jak w AC-37. Zmiana decyzji dodaje nową wersję; poprzednia zostaje w historii.
+- **AC-44**: Dane z `cases.json` da się zapisać w tym formacie bez utraty rodzaju wyjątku i kwot. Powstaje 15 ustaleń (przypadki z wyjątkiem); T04, T12, T14 i T17 ich nie tworzą. Identyfikatory są takie same przy każdym uruchomieniu. Kwoty `effectGr` T02 i T03 to przykładowe decyzje biegłego, więc trafiają do `Decision`, a nie do ustalenia (AC-71).
 
 ## 4. Wskazówki
 - Mały rejestr bez nowej zależności; wystarczy podzbiór JSON Schema używany przez nasze narzędzia.

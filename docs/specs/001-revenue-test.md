@@ -1,6 +1,7 @@
 # SPEC-001: Test przychodów, od ksiąg do dokumentów
 
 - Status: zakres zatwierdzony przez właściciela 2026-12-28. Pytania do biegłego: sekcja 4.
+- Zmiany po przeglądzie Eksperta badania (#37, odpowiedzi biegłego Q2, Q3, Q5, Q6 i uwagi 7, 9–12, 14): AC-13, AC-17, AC-23, AC-29, AC-30, AC-61–AC-70.
 - Zadania: `scripts/zadania/01`–`18`
 
 ## 1. Cel
@@ -8,7 +9,18 @@ Biegły sprawdza, czy zapisy przychodów mają pokrycie w fakturach: we właści
 
 ## 2. Zakres
 **W zakresie:** JPK_KR (1), JPK_KR_PD (1) wersja 1-1, Excel, PDF z warstwą tekstową, faktury XML z KSeF (SPEC-003), dziennik wykonań i ustalenia (SPEC-002), przychody, eksport arkusza.
-**Poza zakresem:** skany (OCR), sprzedaż niezaksięgowana, inne obszary, konta użytkowników, AI, automatyczne liczenie istotności, prognoza błędu na zbiór.
+**Poza zakresem:** skany (OCR), sprzedaż niezaksięgowana, inne obszary, konta użytkowników, AI, automatyczne liczenie istotności, test rozgraniczenia na przełomie roku (próba zapisów po dacie bilansu).
+Projekcję zniekształceń na zbiór (odpowiedź biegłego Q1 A) opisze osobna zmiana specyfikacji (#37, PR 2).
+
+**Stwierdzenia i podstawa KSB** (do potwierdzenia przez biegłego, tekst nieotwarty):
+
+| Stwierdzenie | Czy test je obejmuje | Podstawa |
+| --- | --- | --- |
+| Wystąpienie | Częściowo: faktura sprzedaży od jednostki potwierdza ujęcie faktury, nie wykonanie sprzedaży | KSB 500, KSB 240 |
+| Dokładność | Tak: kwota netto, kontrahent, waluta | KSB 500 |
+| Rozgraniczenie okresów | Tylko sygnał (AC-23); ocena należy do biegłego | UoR art. 6, KSR 15 |
+| Klasyfikacja | Częściowo: konta przychodów a zbiór (AC-56–AC-60) | KSB 330 |
+| Kompletność | Nie (T19) | KSB 330 |
 
 ## 3. Kryteria akceptacji
 Liczby pochodzą z `test-data/expected/`.
@@ -35,10 +47,14 @@ Liczby pochodzą z `test-data/expected/`.
 ### Zbiór i próba
 - **AC-12**: Konta `700-1` i `730-1` dają 127 pozycji w 126 zapisach, razem 7 236 646,34 zł.
 - **AC-13**: MUS (interwał 100 000 zł, start 37 000 zł): 73 trafienia, 68 pozycji. Kwoty ujemne są poza zbiorem MUS i jest to pokazane.
+- **AC-61**: Przy MUS widać uzgodnienie zbiorów: zbiór 127 pozycji, 7 236 646,34 zł = zbiór MUS 126 pozycji, 7 241 646,34 zł + kwoty ujemne 1 pozycja (`11/SP/08/2026`, T14), −5 000,00 zł. Pozycja zerowa trafia do osobnego wiersza z kwotą 0,00 zł. Różnica uzgodnienia inna niż 0,00 zł to błąd silnika.
+- **AC-62**: Gdy są kwoty ujemne poza MUS, dalsza praca wymaga decyzji biegłego o procedurze dla tych pozycji (np. wszystkie doborem celowym) z uzasadnieniem, jak w AC-10. System nie proponuje procedury. Pozycje wybrane tą decyzją są oznaczone jak w AC-18.
+- **AC-63**: Start MUS i start doboru systematycznego mają zapisane źródło: wyliczony z ziarna albo wpisany ręcznie (wariant do decyzji biegłego, sekcja 4). Eksport pokazuje wszystkie losowania z dziennika wykonań (AC-40) z parametrami, nie tylko ostatnie, i która próba została użyta.
 - **AC-14**: Dobór od progu 150 000 zł: 4 pozycje. Systematyczny co 10 od 4.: 13 pozycji.
 - **AC-15**: Losowy, ziarno `2026-TEST-1`, 25 pozycji: lista z `samples.json`. Algorytm: SHA-256 z `ziarno|nr zapisu|konto`, rosnąco.
 - **AC-16**: Metoda własna: reguła (konto, kontrahent, okres, kwota, słowo w opisie, rodzaj dowodu) albo wklejona lista; wymaga nazwy i uzasadnienia.
 - **AC-17**: Metody można łączyć; pozycja wybrana kilka razy jest testowana raz i pamięta wszystkie powody. Zapis próby zawiera parametry i wersję algorytmu.
+- **AC-64**: Przy łączeniu doboru od progu z MUS najpierw wybiera się pozycje kluczowe (od progu), a MUS losuje tylko z reszty zbioru. Dla progu 150 000 zł 4 pozycje z AC-14 nie należą do zbioru MUS; uzgodnienie z AC-61 ma dodatkowy wiersz „pozycje kluczowe”. Zniekształcenia pozycji kluczowych i próbki MUS są sumowane osobno, a tylko część z MUS podlega projekcji. Każda pozycja należy do jednej części; pierwszeństwo ma pozycja kluczowa. Oczekiwane liczby dopisze zadanie do `samples.json` (klucz `combined`) z niezależnego wyliczenia.
 - **AC-18**: Wynik doboru celowego i własnego jest oznaczony: „nie przenosić na cały zbiór”.
 
 ### Zgodność zbioru ze sprawozdaniem
@@ -56,7 +72,7 @@ Sprawdza, czy wybrane konta składają się na całą kwotę przychodów w spraw
 
 ### Porównanie
 - **AC-22**: Dopasowanie: numer KSeF, potem klucz wyszukiwania numeru dokumentu (AC-2). Jeśli zapis numeru różni się od faktury, faktura jest wskazana, a pozycja ma wyjątek „numer dokumentu” z oboma zapisami obok siebie. Wyjaśnia ją biegły; system nie przyjmuje, że to ta sama faktura. Kwota, data i kontrahent rozstrzygają tylko niejednoznaczność; samo ich podobieństwo daje najwyżej podpowiedź, nie dopasowanie.
-- **AC-23**: Miesiąc i rok księgowania porównuje się z datą sprzedaży, a gdy jej brak, z datą wystawienia. Inny rok jest osobnym wyjątkiem.
+- **AC-23**: Miesiąc i rok księgowania porównuje się z datą sprzedaży, a gdy jej brak, z datą wystawienia. Inny rok jest osobnym wyjątkiem. Oba wyjątki („Inny miesiąc”, „Inny rok”) są **sygnałem rozgraniczenia**, a nie błędem okresu: data z faktury (pojęcie VAT) nie rozstrzyga o momencie przychodu bilansowego. System nie proponuje kwoty wpływu; kwotę i ocenę wpisuje biegły w decyzji. Kwoty wpływu T02 i T03 w `cases.json` to przykładowe decyzje biegłego.
 - **AC-24**: Wiersze jednego zapisu na różnych kontach przychodów są sumowane przed porównaniem z kwotą netto.
 - **AC-25**: Drugi zapis tej samej faktury ma wyjątek „zapis podwójny”.
 - **AC-26**: Cały zbiór z JPK_KR_PD, przed ręczną pracą: 112 zgodnych, 11 różnic, 3 bez dokumentu, 1 nieprzypisany skan. Po ręcznym przypisaniu `dok_071.pdf` do `FS/3/11/2026`: 2 bez dokumentu i 1 nieczytelna.
@@ -65,9 +81,15 @@ Sprawdza, czy wybrane konta składają się na całą kwotę przychodów w spraw
 
 ### Ocena i wynik
 - **AC-29**: Decyzje: zatwierdzona, do wyjaśnienia, odrzucona z komentarzem. Dopóki nie ma decyzji, pozycja nie wchodzi do sum.
-- **AC-30**: Dla decyzji jak w przykładowym arkuszu: zniekształcenia 230 568,15 zł, od progu 5 000 zł 230 565,15 zł, kwoty niewyjaśnione 411 900,00 zł.
+- **AC-65**: Zatwierdzona decyzja ze zniekształceniem ma rodzaj wybrany przez biegłego: faktyczne, z osądu albo z projekcji. System rodzaju nie podpowiada. Eksport i podsumowanie podają osobne sumy każdego rodzaju i sumę razem.
+- **AC-66**: Zamknięcie testu wymaga decyzji dla każdej pozycji bez dowodu (brak dokumentu, nieczytelna): procedura alternatywna z opisem i dowodem (plik z SHA-256 albo opis dokumentu) albo zniekształcenie w pełnej kwocie zapisu. Pozycji próby nie można wymienić na inną ani usunąć z próby. Do zamknięcia kwota pozostaje w sumie „niewyjaśnione”.
+- **AC-67**: Decyzję może przejrzeć druga osoba: przeglądający, data i zakres przeglądu (pozycja, cały test). Eksport pokazuje wykonawcę i przeglądającego przy każdej decyzji oraz informację: „Osoby wpisano ręcznie, aplikacja nie ma kont użytkowników”. Brak przeglądu jest widoczny, ale nie blokuje eksportu.
+- **AC-30**: Dla decyzji jak w przykładowym arkuszu: zniekształcenia 230 568,15 zł, od progu 5 000 zł 230 565,15 zł, kwoty niewyjaśnione 411 900,00 zł. Gdy biegły przy zamknięciu (AC-66) uzna T05, T07 i T16 za zniekształcenia w pełnej kwocie: zniekształcenia 642 468,15 zł, niewyjaśnione 0,00 zł.
+- **AC-68**: Podsumowanie pokazuje sumę zniekształceń poniżej progu błędów jawnie nieistotnych i ich liczbę: dla przykładowych decyzji 3,00 zł, 1 pozycja (T10).
+- **AC-69**: Biegły może wyłączyć pozycję spod progu (np. oznaka oszustwa, powód jakościowy) z uzasadnieniem. Pozycja wyłączona wchodzi do sumy „od progu” mimo niskiej kwoty: po wyłączeniu T10 suma od progu wynosi 230 568,15 zł.
 - **AC-31**: Porównanie z istotnością wykonawczą i ogólną jest sygnałem; wniosek wpisuje biegły.
 - **AC-32**: Eksport ma zakładki, kolumny i formuły jak `Arkusz_roboczy_przychody_propozycja.xlsx`, pliki źródłowe z SHA-256 oraz pełny opis próby.
+- **AC-70**: Przy każdym pliku źródłowym biegły wpisuje, kto go przekazał, kiedy i w jaki sposób (np. e-mail, nośnik, portal klienta). Pola są opcjonalne, ale puste są widoczne w eksporcie jako „nie wpisano”. Wartość odczytana z nazwy pliku (np. numer KSeF, AC-50) ma źródło „nazwa pliku od jednostki”.
 - **AC-33**: Zamknięcie karty nie gubi pracy. Plik projektu przywraca ją na innym komputerze; zawiera dane i decyzje, ale nie pliki PDF, które trzeba wskazać ponownie (sprawdzane po SHA-256).
 - **AC-34**: Podczas całego scenariusza aplikacja nie wysyła żadnego żądania poza własny adres. Pilnuje tego polityka CSP i test E2E.
 
@@ -75,6 +97,8 @@ Sprawdza, czy wybrane konta składają się na całą kwotę przychodów w spraw
 | Pytanie | Przyjęte do czasu odpowiedzi |
 | --- | --- |
 | Czy porównywać datę sprzedaży, a wystawienia tylko przy jej braku? | Tak |
+| Start MUS i doboru systematycznego (AC-63): wyliczany z ziarna, wpisywany ręcznie z uzasadnieniem, czy oba? | Oba: domyślnie z ziarna (SHA-256 jak AC-15), wpis ręczny z uzasadnieniem (tak powstały dane testowe: start 37 000 zł) |
+| Czy korekta faktury z innego roku ma być osobnym wyjątkiem (uwaga 6 z #37)? | Nie w tej zmianie |
 | Czy wzór MUS i współczynnik 3,0 (95%, bez oczekiwanych błędów) są właściwe? | Tak, z możliwością wpisania własnych wartości |
 | Czy arkusz ma wszystkie potrzebne kolumny? | Układ z propozycji |
 | Czy różnica między kontami a sprawozdaniem ma wymagać uzasadnienia przed dalszą pracą? | Tak |
