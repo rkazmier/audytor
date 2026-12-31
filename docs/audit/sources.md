@@ -1,6 +1,6 @@
 # Źródła wiedzy Eksperta badania
 
-Stan na 2026-12-30. Tekstów standardów nie kopiujemy do repozytorium (prawa autorskie); podajemy numer, paragraf i link.
+Stan na 2026-12-31. Tekstów standardów nie kopiujemy do repozytorium (prawa autorskie); podajemy numer, paragraf i link.
 
 > **Status: do potwierdzenia przez biegłego rewidenta.** Numery uchwał, daty obowiązywania (sekcje 2 i 4), publikatory (sekcje 5 i 6) i numery paragrafów nie zostały jeszcze potwierdzone.
 > Do czasu potwierdzenia agent traktuje je jako wskazówkę: otwiera tekst źródła, zanim się na niego powoła, a gdy nie da się go otworzyć, pisze „do potwierdzenia, tekst nieotwarty”.
@@ -26,24 +26,49 @@ Do potwierdzenia przez biegłego (patrz status na początku pliku).
 Od 1.01.2029 stosuje się wyłącznie nową wersję, bez względu na badany okres. KSB 220 (Z) jest poza tą uchwałą i obowiązuje w wersji z uchwały Rady PANA 38/I/2022.
 Źródło: [komunikat PIBR](https://www.pibr.org.pl/pl/aktualnosci/2613,Nowe-brzmienie-Krajowych-Standardow-Badania-uchwala-zatwierdzona). Wszystkie teksty: [uchwały KRBR](https://www.pibr.org.pl/pl/uchwaly-krbr).
 
-## 3. Krajowe Standardy Badania
-| Standard | Czego pilnuje w Audytorze |
-| --- | --- |
-| KSB 200 | Cele badania, zawodowy sceptycyzm, osąd należy do biegłego |
-| [KSB 230](https://www.pibr.org.pl/assets/meta/4134,1.4%20KSB%20230.pdf) par. 7–16 | Dokumentacja zrozumiała dla doświadczonego biegłego spoza zlecenia; oznaczenie badanych pozycji; kto i kiedy wykonał oraz przejrzał; niespójności; zmiany po zamknięciu akt |
-| [KSB 240](https://www.pibr.org.pl/assets/meta/4138,1.5%20KSB%20240.pdf) | Ryzyko oszustwa, w tym w przychodach i zapisach księgowych |
-| KSB 315 (Zmieniony w 2022 r.) | Ocena ryzyka i stwierdzenia, na które odpowiada test |
-| [KSB 320](https://www.pibr.org.pl/assets/meta/4130,1.11%20KSB%20320.pdf) | Istotność i istotność wykonawcza |
-| [KSB 330](https://www.pibr.org.pl/assets/meta/4132,1.12%20KSB%20330.pdf) | Procedura odpowiada na oszacowane ryzyko; uzgodnienie z księgami i sprawozdaniem |
-| [KSB 450](https://www.pibr.org.pl/assets/meta/4153,1.14%20KSB%20450.pdf) par. 5–15, A2, A3, A6 | Gromadzenie zniekształceń, próg błędów oczywiście błahych, podział na faktyczne, z osądu i z projekcji, ocena łączna |
-| [KSB 500](https://www.pibr.org.pl/assets/meta/4124,1.15%20KSB%20500.pdf) | Wystarczalność i odpowiedniość dowodów, wiarygodność danych od jednostki, dobór pozycji do testu |
-| [KSB 505](https://www.pibr.org.pl/assets/meta/4121,1.17%20KSB%20505.pdf) | Potwierdzenia zewnętrzne |
-| [KSB 520](https://www.pibr.org.pl/assets/meta/4123,1.19%20KSB%20520.pdf) | Procedury analityczne |
-| [KSB 530](https://projektystandardow.pibr.org.pl/assets/meta/7654,1.15%20KSB%20530_3430_2272.pdf) par. 5–15, zał. 1 i 4 | Każda pozycja ma szansę wyboru; brak możliwości wykonania procedury; ekstrapolacja zniekształceń; ocena próbki; MUS i metody doboru |
-| [KSB 580](https://www.pibr.org.pl/assets/meta/4116,1.25%20KSB%20580.pdf) | Oświadczenia kierownictwa |
-| KSB 560, 570 (Z), 700 (Z), 705 (Z) | Zdarzenia po dacie bilansu, kontynuacja działalności, wpływ na opinię; w dalszych etapach |
+## 3. Krajowe Standardy Badania (komplet: 37)
+Lista porównana 2026-12-31 z [wyszukiwarką standardów PIBR](https://www.pibr.org.pl/pl/wyszukiwarka-standardow-zawodowych). Adresy tekstów w obu wersjach są w [standards.tsv](standards.tsv): zestaw `ksb-obowiazujace` (teksty ujednolicone) i `ksb-2027`. KSB 220 (Z) jest w zestawie `jakosc`.
+Standard „poza obecnym zakresem” też obowiązuje w badaniu. Agent sięga po niego, gdy zmiana go dotyczy.
 
-Odłożone decyzją właściciela: KSB 600, 610, 620.
+| Standard | Tytuł | Znaczenie dla Audytora |
+| --- | --- | --- |
+| KSB 200 | Ogólne cele niezależnego biegłego rewidenta oraz przeprowadzanie badania zgodnie z MSB | Cele badania, zawodowy sceptycyzm, osąd należy do biegłego |
+| KSB 210 | Uzgadnianie warunków zleceń badania | Poza obecnym zakresem |
+| KSB 220 (Z) | Zarządzanie jakością badania sprawozdania finansowego | Nadzór i przegląd pracy; uchwała Rady PANA 38/I/2022 |
+| KSB 230 | Dokumentacja badania | par. 7–16: praca zrozumiała dla biegłego spoza zlecenia; co, kto i kiedy zbadał oraz przejrzał; zmiany po zamknięciu akt |
+| KSB 240 | Obowiązki biegłego rewidenta dotyczące oszustw | Ryzyko oszustwa w przychodach i zapisach księgowych |
+| KSB 250 (Z) | Rozważenie przepisów prawa i regulacji | Skutki naruszenia prawa widoczne w księgach |
+| KSB 260 (Z) | Komunikowanie się z osobami sprawującymi nadzór | Poza obecnym zakresem |
+| KSB 265 | Informowanie o słabościach kontroli wewnętrznej | Zgłaszanie słabości kontroli widocznych w danych |
+| KSB 300 | Planowanie badania sprawozdania finansowego | Miejsce testu w planie i strategii |
+| KSB 315 (Z) | Identyfikacja i oszacowanie ryzyk istotnego zniekształcenia | Ocena ryzyka i stwierdzenia, na które odpowiada test |
+| KSB 320 | Istotność w planowaniu i przeprowadzaniu badania | Istotność i istotność wykonawcza |
+| KSB 330 | Reakcje biegłego rewidenta na oszacowane ryzyka | Procedura odpowiada na ryzyko; uzgodnienie z księgami i sprawozdaniem |
+| KSB 402 | Jednostka korzystająca z organizacji usługowej | Księgi prowadzone przez biuro rachunkowe |
+| KSB 450 | Ocena zniekształceń zidentyfikowanych podczas badania | par. 5–15, A2, A3, A6: gromadzenie, podział i łączna ocena zniekształceń |
+| KSB 500 | Dowody badania | Wystarczalność, odpowiedniość i wiarygodność dowodów; dobór pozycji |
+| KSB 501 | Dowody badania – szczegółowe rozważania dla wybranych pozycji | Zapasy, sprawy sądowe, segmenty |
+| KSB 505 | Potwierdzenia zewnętrzne | Potwierdzenia od kontrahentów |
+| KSB 510 | Zlecenia badania po raz pierwszy – stany początkowe | Bilans otwarcia przy pierwszym badaniu |
+| KSB 520 | Procedury analityczne | Procedury analityczne |
+| KSB 530 | Próbkowanie | par. 5–15, zał. 1 i 4: dobór, brak możliwości zbadania pozycji, ekstrapolacja, ocena próbki, MUS |
+| KSB 540 (Z) | Badanie szacunków księgowych i powiązanych ujawnień | Szacunki: rezerwy, odpisy, stopień zaawansowania |
+| KSB 550 | Strony powiązane | Sprzedaż do podmiotów powiązanych |
+| KSB 560 | Późniejsze zdarzenia | Korekty i zapłaty po dniu bilansowym |
+| KSB 570 (Z) | Kontynuacja działalności | Kontynuacja działalności |
+| KSB 580 | Pisemne oświadczenia | Oświadczenia kierownictwa |
+| KSB 600 (Z) | Badania sprawozdań finansowych grupy | Odłożone decyzją właściciela |
+| KSB 610 (Z) | Wykorzystanie pracy audytorów wewnętrznych | Odłożone decyzją właściciela |
+| KSB 620 | Wykorzystanie pracy eksperta biegłego rewidenta | Odłożone decyzją właściciela |
+| KSB 700 (Z) | Formułowanie opinii oraz sprawozdawczość | Wpływ ustaleń na opinię |
+| KSB 701 | Kluczowe sprawy badania w sprawozdaniu | Poza obecnym zakresem |
+| KSB 705 (Z) | Modyfikacje opinii | Wpływ zniekształceń i ograniczeń zakresu na opinię |
+| KSB 706 (Z) | Akapity objaśniające i inne sprawy | Poza obecnym zakresem |
+| KSB 710 | Informacje porównawcze | Dane za rok poprzedni |
+| KSB 720 (Z) | Obowiązki dotyczące innych informacji | Poza obecnym zakresem |
+| KSB 800 (Z) | Sprawozdania według założeń specjalnego przeznaczenia | Poza obecnym zakresem |
+| KSB 805 (Z) | Pojedyncze składniki sprawozdania, konta i pozycje | Poza obecnym zakresem |
+| KSB 810 (Z) | Streszczone sprawozdania finansowe | Poza obecnym zakresem |
 
 ## 4. Jakość i etyka
 | Źródło | Uwagi |
@@ -64,11 +89,36 @@ Odłożone decyzją właściciela: KSB 600, 610, 620.
 | Rozporządzenie UE 2016/679 (RODO) | Dane osobowe w księgach i fakturach |
 
 ## 6. Rachunkowość
-| Źródło | Uwagi |
-| --- | --- |
-| [KSR 15](https://www.gov.pl/web/finanse/krajowe-standardy-rachunkowosci), aktualizacja 2026 (Dz. Urz. MFiG 2026 poz. 53) | Moment i kwota przychodu; wyroby, towary i materiały, nie usługi |
-| KSR 7 | Błędy, zmiany zasad, zdarzenia po dacie bilansu |
-| MSSF 15 | Tylko jednostki stosujące MSSF |
+### Kolejność
+1. Ustawa o rachunkowości i rozporządzenia
+2. Przyjęta polityka rachunkowości jednostki, jeśli jest zgodna z ustawą
+3. KSR: jednostka **może** je stosować w sprawach nieuregulowanych ustawą. Odstępstwo od KSR nie jest samo w sobie błędem
+4. MSSF: tylko jednostki, które je stosują (przychody: MSSF 15)
+
+### Krajowe Standardy Rachunkowości (komplet: 16)
+Teksty: [Ministerstwo Finansów](https://www.gov.pl/web/finanse/krajowe-standardy-rachunkowosci).
+
+| Standard | Tytuł | Publikator | Znaczenie dla Audytora |
+| --- | --- | --- | --- |
+| KSR 1 | Rachunek przepływów pieniężnych | Dz. Urz. MRiF 2017 poz. 216 | Etap 6 |
+| KSR 2 | Podatek dochodowy | Dz. Urz. MF 2024 poz. 81 | Etap 6 |
+| KSR 3 | Niezakończone usługi budowlane | Dz. Urz. MF 2018 poz. 76 | Przychód według stopnia zaawansowania |
+| KSR 4 | Utrata wartości aktywów | Dz. Urz. MF 2012 poz. 15 | Odpisy na należności i środki trwałe |
+| KSR 5 | Leasing, najem i dzierżawa | Dz. Urz. MF 2018 poz. 77 | Przychody z najmu i leasingu |
+| KSR 6 | Rezerwy, bierne rozliczenia międzyokresowe kosztów, zobowiązania warunkowe | Dz. Urz. MF 2014 poz. 12 | Rezerwy na zwroty i gwarancje |
+| KSR 7 | Zmiany zasad rachunkowości, wartości szacunkowych, poprawianie błędów, zdarzenia po dniu bilansowym | Dz. Urz. MF 2019 poz. 2 | Błędy lat ubiegłych, korekty po dniu bilansowym |
+| KSR 8 | Działalność deweloperska | Dz. Urz. MFFiPR 2020 poz. 38 | Moment przychodu ze sprzedaży lokali |
+| KSR 9 | Sprawozdanie z działalności | Dz. Urz. MRiF 2018 poz. 4 | Etap 6; trwa nowelizacja |
+| KSR 10 | Partnerstwo publiczno-prywatne i koncesje | Dz. Urz. MRiF 2017 poz. 142 | Rzadko |
+| KSR 11 | Środki trwałe | Dz. Urz. MRiF 2017 poz. 105 | Etap 6 |
+| KSR 12 | Działalność rolnicza | Dz. Urz. MF 2018 poz. 78 | Rzadko |
+| KSR 13 | Koszt wytworzenia jako podstawa wyceny produktów | Dz. Urz. MF 2019 poz. 60 | Współmierność kosztów i przychodów |
+| KSR 14 | Kontynuacja działalności oraz rachunkowość przy braku kontynuowania | Dz. Urz. MFFiPR 2021 poz. 119 | Zasady wyceny |
+| KSR 15 | Przychody ze sprzedaży wyrobów, półproduktów, towarów i materiałów | Dz. Urz. MF 2022 poz. 81, aktualizacja Dz. Urz. MFiG 2026 poz. 53 | **Podstawa etapu 1:** moment i kwota przychodu; nie obejmuje usług |
+| KSR 16 | Uproszczenia dopuszczone ustawą o rachunkowości | Dz. Urz. MFiG 2025 poz. 29 | Uproszczenia przyjęte przez małe jednostki |
+
+### Stanowiska Komitetu Standardów Rachunkowości
+Uzupełniają KSR, m.in. o prowadzeniu ksiąg, rozrachunkach z kontrahentami, inwentaryzacji zapasów i podatkach obrotowych. Pełnej listy i publikatorów jeszcze nie sprawdzono.
 
 ## 7. Materiały pomocnicze
 Raporty z kontroli i komunikaty [PANA](https://pana.gov.pl), wskazówki PIBR, dokumentacja KSeF i JPK Ministerstwa Finansów. Pomagają w interpretacji, ale nie są podstawą werdyktu ⛔.
@@ -79,5 +129,8 @@ Decyzje potwierdzone przez biegłego. Agent ich nie powtarza jako nowych uwag, c
 | Data | Odstępstwo | Źródło | Uzasadnienie biegłego |
 | --- | --- | --- | --- |
 
-## 9. Aktualność
+## 9. Teksty dla agenta
+Przed pracą Eksperta `scripts/fetch-audit-sources.mjs` pobiera teksty z oficjalnych stron i zapisuje je jako tekst w `.audit-sources/` (poza repozytorium). `INDEX.md` w tym katalogu mówi, czego nie udało się pobrać. KSR pochodzą ze strony Ministerstwa Finansów. Gdy nie odpowiada, agent ma tylko KSR 16 i projekt KSR 15 ze strony SKwP; uwagę opartą na projekcie oznacza „na podstawie projektu, do potwierdzenia”.
+
+## 10. Aktualność
 Przegląd listy co najmniej raz na kwartał i po każdej zmianie prawa. Agent, który znajdzie nowszą wersję aktu, zgłasza to w komentarzu; plik zmienia się osobnym PR.

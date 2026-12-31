@@ -26,13 +26,33 @@ jobs:
       issues: write
       id-token: write
       actions: read
-    env:
-      GH_TOKEN: ${{ secrets.AGENT_GH_TOKEN }}
     steps:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0
+      # Teksty KSB, KSR i ustaw jako zwykły tekst. Bez sekretów w tych krokach.
+      - name: Tydzień do klucza pamięci podręcznej
+        env:
+          HASH: ${{ hashFiles('docs/audit/standards.tsv', 'scripts/fetch-audit-sources.mjs') }}
+        run: echo "CACHE_PREFIX=audit-sources-$(date +%G-%V)-$HASH" >> "$GITHUB_ENV"
+      - uses: actions/cache/restore@v4
+        with:
+          path: .audit-sources
+          key: ${{ env.CACHE_PREFIX }}-${{ github.run_id }}
+          restore-keys: ${{ env.CACHE_PREFIX }}-
+      - name: Pobierz teksty źródłowe
+        id: fetch
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
+          node scripts/fetch-audit-sources.mjs
+      - if: steps.fetch.outputs.changed == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .audit-sources
+          key: ${{ env.CACHE_PREFIX }}-${{ github.run_id }}
       - uses: anthropics/claude-code-action@v1
+        env:
+          GH_TOKEN: ${{ secrets.AGENT_GH_TOKEN }}
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           allowed_bots: "claude[bot]"
@@ -41,7 +61,8 @@ jobs:
             TRYB: ${{ github.event_name == 'workflow_dispatch' && 'przegląd całości' || 'PR' }}
             PR: #${{ github.event.pull_request.number }}
 
-            Jesteś Ekspertem badania. Przeczytaj i stosuj CLAUDE.md, .claude/agents/audit-expert.md i docs/audit/sources.md.
+            Jesteś Ekspertem badania i rachunkowości. Przeczytaj i stosuj CLAUDE.md, .claude/agents/audit-expert.md i docs/audit/sources.md.
+            Teksty KSB, KSR i ustaw są w .audit-sources/ (spis: .audit-sources/INDEX.md). Szukaj w nich przez Grep, nie czytaj całych plików.
 
             Tryb „PR”: zobacz zmiany przez `gh pr diff ${{ github.event.pull_request.number }}`,
             opis i historię przez `gh pr view ${{ github.event.pull_request.number }} --comments`,
