@@ -130,7 +130,7 @@ Decyzje potwierdzone przez biegłego. Agent ich nie powtarza jako nowych uwag, c
 | --- | --- | --- | --- |
 
 ## 9. Teksty dla agenta
-Przed pracą Eksperta `scripts/fetch-audit-sources.mjs` pobiera teksty z oficjalnych stron i zapisuje je jako tekst w `.audit-sources/` (poza repozytorium). `INDEX.md` w tym katalogu mówi, czego nie udało się pobrać. KSR pochodzą ze strony Ministerstwa Finansów, a gdy nie działa, z jego archiwum; tekst z archiwum może być starszą wersją, więc agent sprawdza publikator z sekcji 6.
+Przed pracą Eksperta `scripts/fetch-audit-sources.mjs` pobiera teksty z oficjalnych stron i zapisuje je jako tekst w `.audit-sources/` (poza repozytorium). `INDEX.md` w tym katalogu mówi, czego nie udało się pobrać. KSR pochodzą ze strony Ministerstwa Finansów. Gdy nie odpowiada, agent ma tylko KSR 16 i projekt KSR 15 ze strony SKwP; uwagę opartą na projekcie oznacza „na podstawie projektu, do potwierdzenia”.
 
 ## 10. Aktualność
 Przegląd listy co najmniej raz na kwartał i po każdej zmianie prawa. Agent, który znajdzie nowszą wersję aktu, zgłasza to w komentarzu; plik zmienia się osobnym PR.

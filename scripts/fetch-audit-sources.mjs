@@ -6,11 +6,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileS
 import { join } from 'node:path';
 
 const OUT = '.audit-sources';
-// Strona Ministerstwa, a gdy nie działa, jego archiwum (może mieć starsze wersje).
-const KSR_PAGES = [
-  'https://www.gov.pl/web/finanse/krajowe-standardy-rachunkowosci',
-  'https://mf-arch2.mf.gov.pl/web/bip/ministerstwo-finansow/dzialalnosc/ciala-kolegialne/komitet-standardow-rachunkowosci/krajowe-standardy-rachunkowosci-i-stanowiska-komitetu/-/asset_publisher/0d1Z/content/krajowe-standardy-rachunkowosci/pop_up?_101_INSTANCE_0d1Z_viewMode=print',
-];
+const KSR_PAGE = 'https://www.gov.pl/web/finanse/krajowe-standardy-rachunkowosci';
 const MIN_TEXT = 500;
 const LINK = /<a\b[^>]*href="([^"]*\/(?:attachment|documents)\/[^"]+)"[^>]*>([\s\S]*?)<\/a>/g;
 const KSR_NUMBER = /(?:KSR|Standard Rachunkowości)[\s_]*(?:nr[\s_]*)?(\d{1,2})/i;
@@ -96,13 +92,10 @@ async function save({ set, id, title, url }) {
 }
 
 const sources = readList();
-for (const page of KSR_PAGES) {
-  try {
-    sources.push(...(await ksrFrom(page)));
-    break;
-  } catch (error) {
-    missing('ksr', `Lista KSR: ${new URL(page).host}`, error);
-  }
+try {
+  sources.push(...(await ksrFrom(KSR_PAGE)));
+} catch (error) {
+  missing('ksr', `Lista KSR: ${KSR_PAGE}`, error);
 }
 for (const source of sources) await save(source);
 
