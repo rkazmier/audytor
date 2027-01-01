@@ -1,4 +1,4 @@
-import { ok, type Result } from '../core/result';
+import { err, ok, type Result } from '../core/result';
 import type { Population } from './population';
 import {
   selectSample,
@@ -24,6 +24,8 @@ export interface CombinedItem {
 /** Zapis próby: parametry i wersja algorytmu każdej metody oraz pozycje bez powtórzeń. */
 export interface CombinedSample {
   readonly accounts: readonly string[];
+  /** Wybrane konta bez żadnej pozycji w księgach — pokazane, żeby pusty zbiór nie przeszedł bez komunikatu. */
+  readonly accountsWithoutItems: readonly string[];
   readonly populationCount: number;
   readonly populationSumGr: number;
   readonly methods: readonly MethodSample[];
@@ -33,13 +35,16 @@ export interface CombinedSample {
   readonly projectable: boolean;
 }
 
-export type CombineError = SampleError & { readonly methodIndex: number };
+export type CombineError =
+  | (SampleError & { readonly methodIndex: number })
+  | { readonly code: 'no-methods' };
 
-/** Łączy kilka metod doboru (AC-17). Pierwszy błąd parametrów przerywa dobór. */
+/** Łączy kilka metod doboru (AC-17). Pusta lista metod i pierwszy błąd parametrów przerywają dobór. */
 export function combineSamples(
   population: Population,
   specs: readonly SampleMethod[],
 ): Result<CombinedSample, CombineError> {
+  if (specs.length === 0) return err({ code: 'no-methods' });
   const methods: MethodSample[] = [];
   for (const [methodIndex, spec] of specs.entries()) {
     const sample = selectSample(population, spec);
@@ -60,6 +65,7 @@ export function combineSamples(
   });
   return ok({
     accounts: population.accounts,
+    accountsWithoutItems: population.accountsWithoutItems,
     populationCount: population.items.length,
     populationSumGr: population.sum,
     methods,

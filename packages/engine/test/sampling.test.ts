@@ -82,8 +82,41 @@ describe('sampling methods (SPEC-001)', () => {
       thresholdGr: toGr(expected.threshold.thresholdGr),
     });
     expect(threshold.selectedKeys).toEqual(expected.threshold.items);
+    expect(threshold.algorithmVersion).toBe('threshold/1');
     const { step, start } = expected.systematic;
     expect(select({ method: 'systematic', step, start }).selectedKeys).toEqual(expected.systematic.items);
+  });
+
+  it('AC-14: threshold lists negative items as excluded with count and sum (owner decision in PR #35)', () => {
+    const threshold = select({ method: 'threshold', thresholdGr: toGr(expected.threshold.thresholdGr) });
+    const negatives = population.items.filter((item) => item.amount < 0);
+    expect(negatives.length).toBeGreaterThan(0);
+    expect(threshold.excluded).toEqual(
+      negatives.map((item) => ({ key: item.key, amount: item.amount, reason: 'negative' })),
+    );
+    expect(threshold.totals).toEqual({
+      negativeCount: negatives.length,
+      negativeSumGr: expected.population.sumGr - expected.population.positiveSumGr,
+    });
+  });
+
+  it('AC-14: trap — a large negative correction is not selected but is shown in excluded', () => {
+    const base = population.items[0]!;
+    const trap = {
+      ...base,
+      key: 'T/1/2026|700-1',
+      journalNo: 'T/1/2026',
+      amount: toGr(-200_000_00),
+      position: population.items.length + 1,
+    };
+    const withTrap: Population = { ...population, items: [...population.items, trap] };
+    const sample = selectSample(withTrap, { method: 'threshold', thresholdGr: toGr(150_000_00) });
+    expect(sample.ok && sample.value.selectedKeys).not.toContain(trap.key);
+    expect(sample.ok && sample.value.excluded).toContainEqual({
+      key: trap.key,
+      amount: -200_000_00,
+      reason: 'negative',
+    });
   });
 
   it('AC-15: random with seed 2026-TEST-1 and 25 items gives the list from samples.json', () => {
@@ -166,6 +199,33 @@ describe('sampling methods (SPEC-001)', () => {
     });
   });
 
+  it('AC-16: a rule period outside RRRR-MM-DD is an invalid-parameter error', () => {
+    for (const periodFrom of ['2026-13-01', '01.10.2026', '2026-1-1']) {
+      expect(
+        selectSample(population, { method: 'characteristics', rule: { periodFrom: periodFrom as IsoDate } }),
+      ).toEqual({
+        ok: false,
+        error: { code: 'invalid-parameter', method: 'characteristics', field: 'rule.periodFrom' },
+      });
+    }
+    expect(
+      selectSample(population, {
+        method: 'custom',
+        name: 'N',
+        justification: 'J',
+        rule: { periodTo: '2026-02-30' as IsoDate },
+      }),
+    ).toMatchObject({ ok: false, error: { code: 'invalid-parameter', field: 'rule.periodTo' } });
+  });
+
+  it('AC-12: selected accounts without any items are listed, not silently empty', () => {
+    const empty = buildPopulation([], ['700-1']);
+    expect(empty.accountsWithoutItems).toEqual(['700-1']);
+    const combined = combineSamples(empty, [{ method: 'threshold', thresholdGr: toGr(1) }]);
+    expect(combined.ok && combined.value.accountsWithoutItems).toEqual(['700-1']);
+    expect(population.accountsWithoutItems).toEqual([]);
+  });
+
   it('AC-16: a pasted list selects keys or journal numbers; unknown values are an error', () => {
     const list = select({
       method: 'custom',
@@ -245,6 +305,10 @@ describe('sampling methods (SPEC-001)', () => {
         methodIndex: 1,
       },
     });
+  });
+
+  it('AC-17: an empty list of methods is an error, not a projectable sample', () => {
+    expect(combineSamples(population, [])).toEqual({ ok: false, error: { code: 'no-methods' } });
   });
 
   it('AC-18: purposive and custom selection is marked "do not project to the population"', () => {

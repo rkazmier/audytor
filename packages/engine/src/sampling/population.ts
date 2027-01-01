@@ -17,6 +17,8 @@ export interface PopulationItem extends RevenueLine {
 /** Zbiór (`Population`): wszystkie pozycje przychodu z wybranych kont (AC-12). */
 export interface Population {
   readonly accounts: readonly string[];
+  /** Wybrane konta, na których w księgach nie ma żadnej pozycji (ostrzeżenie zamiast cichego pustego zbioru). */
+  readonly accountsWithoutItems: readonly string[];
   readonly items: readonly PopulationItem[];
   readonly entryCount: number;
   readonly sum: Gr;
@@ -54,8 +56,10 @@ export function buildPopulation(entries: readonly JournalEntry[], accounts: read
       });
     }
   }
+  const used = new Set(items.map((item) => item.account));
   return {
     accounts: [...accounts],
+    accountsWithoutItems: [...selected].filter((account) => !used.has(account)),
     items,
     entryCount,
     sum: addGr(...items.map((item) => item.amount)),

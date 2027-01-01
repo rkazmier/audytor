@@ -1,7 +1,7 @@
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
-import type { IsoDate } from '../core/date';
-import type { Gr } from '../core/money';
+import { parseDate, type IsoDate } from '../core/date';
+import { addGr, type Gr } from '../core/money';
 import { err, ok, type Result } from '../core/result';
 import type { Sample } from '../core/types';
 import type { Population, PopulationItem } from './population';
@@ -57,7 +57,10 @@ export interface SampledItem {
   readonly hits: number;
 }
 
-/** Pozycja poza zbiorem MUS: kwota ujemna albo zerowa nie może zostać trafiona (AC-13). */
+/**
+ * Pozycja wymieniona jako pominięta przez metodę: w MUS kwota ujemna albo zerowa nie może zostać trafiona (AC-13);
+ * w doborze od progu pozycje ujemne nie osiągają progu, ale są pokazane, żeby nic nie znikało bez śladu.
+ */
 export interface ExcludedItem {
   readonly key: string;
   readonly amount: Gr;
@@ -121,10 +124,23 @@ export function selectSample(population: Population, spec: SampleMethod): Result
       return mus(population, spec);
     case 'threshold': {
       if (!positiveInt(spec.thresholdGr)) return invalid('threshold', 'thresholdGr');
+      // Decyzja właściciela (PR #35): próg według kwoty ze znakiem; pozycje ujemne są wymienione w `excluded`.
       const picked = items.filter((item) => item.amount >= spec.thresholdGr);
-      return ok(result(spec, { thresholdGr: spec.thresholdGr }, picked.map(once), false));
+      const excluded = items
+        .filter((item) => item.amount < 0)
+        .map((item): ExcludedItem => ({ key: item.key, amount: item.amount, reason: 'negative' }));
+      return ok({
+        ...result(spec, { thresholdGr: spec.thresholdGr }, picked.map(once), false),
+        excluded,
+        totals: {
+          negativeCount: excluded.length,
+          negativeSumGr: addGr(...excluded.map((item) => item.amount)),
+        },
+      });
     }
     case 'characteristics': {
+      const badField = invalidRuleField(spec.rule);
+      if (badField !== null) return invalid('characteristics', badField);
       const match = ruleMatcher(spec.rule);
       if (match === null) return invalid('characteristics', 'rule');
       return ok(result(spec, { rule: spec.rule }, items.filter(match).map(once), false));
@@ -178,6 +194,8 @@ function custom(
   if ((spec.rule === undefined) === (spec.list === undefined)) return invalid('custom', 'rule');
   const parameters = { name: spec.name, justification: spec.justification };
   if (spec.rule !== undefined) {
+    const badField = invalidRuleField(spec.rule);
+    if (badField !== null) return invalid('custom', badField);
     const match = ruleMatcher(spec.rule);
     if (match === null) return invalid('custom', 'rule');
     return ok(result(spec, { ...parameters, rule: spec.rule }, population.items.filter(match).map(once), false));
@@ -194,6 +212,17 @@ function custom(
   const unknown = [...wanted].filter((value) => !found.has(value));
   if (unknown.length > 0) return err({ code: 'unknown-items', method: 'custom', values: unknown });
   return ok(result(spec, { ...parameters, list: values }, picked.map(once), false));
+}
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Pole reguły z niepoprawną wartością (np. `rule.periodFrom` spoza formatu `RRRR-MM-DD`) albo `null`. */
+function invalidRuleField(rule: SelectionRule): string | null {
+  for (const field of ['periodFrom', 'periodTo'] as const) {
+    const value: string | undefined = rule[field];
+    if (value !== undefined && !(ISO_DATE.test(value) && parseDate(value).ok)) return `rule.${field}`;
+  }
+  return null;
 }
 
 /** Zwraca funkcję sprawdzającą regułę; `null`, gdy reguła nie ma żadnego warunku. */

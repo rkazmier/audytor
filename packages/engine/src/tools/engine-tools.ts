@@ -217,7 +217,7 @@ const revenueSampleTool: Tool = {
     additionalProperties: false,
     properties: {
       accounts: { type: 'array', items: { type: 'string', minLength: 1 } },
-      methods: { type: 'array', items: SAMPLE_METHOD },
+      methods: { type: 'array', minItems: 1, items: SAMPLE_METHOD },
     },
   },
   result: {

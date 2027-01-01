@@ -113,6 +113,8 @@ describe('run log (SPEC-002)', () => {
       code: 'tool-error',
       error: { code: 'invalid-parameter', method: 'threshold', field: 'thresholdGr', methodIndex: 0 },
     });
+    const none = await run(log, 'revenue-sample', { inputs, parameters: { accounts: ['700-1'], methods: [] } });
+    expect(none.record.error).toMatchObject({ code: 'invalid-parameters', field: 'methods' });
   });
 
   it('AC-37: tool errors and aborts are recorded too', async () => {
