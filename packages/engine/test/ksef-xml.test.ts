@@ -167,7 +167,7 @@ describe('KSeF XML invoices (SPEC-003)', () => {
     expect(none.fields.issueDate.value).toBe('2026-01-05');
   });
 
-  it('AC-49: PLN net for a foreign currency is amount × KursWaluty, marked as computed; missing or different rates leave it empty', () => {
+  it('AC-49: PLN net for a foreign currency is amount × KursWaluty rounded half away from zero, marked as computed; missing or different rates leave it empty', () => {
     const eur = readTestXml('1112223335-20260608-8DDF8B55CEB3-81.xml').fields;
     expect(eur.netAmountForeign).toMatchObject({ value: 2565600, computed: false, xmlPath: '/Faktura/Fa/P_13_6_2' });
     expect(eur.netAmountPln).toMatchObject({ value: 10518960, computed: true, rawText: '25656.00 × 4.10' });
@@ -181,7 +181,13 @@ describe('KSeF XML invoices (SPEC-003)', () => {
     const sameRate = read(invoice(`${eurHead}<P_13_1>100.10</P_13_1>${row('<KursWaluty>4.1000</KursWaluty>')}${row('<KursWaluty>4.1</KursWaluty>')}`));
     expect(sameRate.fields.netAmountPln).toMatchObject({ value: 41041, computed: true });
     const fraction = read(invoice(`${eurHead}<P_13_1>100.01</P_13_1>${row('<KursWaluty>4.1234</KursWaluty>')}`));
-    expect(fraction.fields.netAmountPln).toMatchObject({ value: null, missingReason: expect.stringMatching(/zaokrągl/) });
+    expect(fraction.fields.netAmountPln).toMatchObject({ value: 41238, computed: true, rule: expect.stringMatching(/pełnego grosza \(połowa od zera\)/) });
+    const half = read(invoice(`${eurHead}<P_13_1>100.00</P_13_1>${row('<KursWaluty>4.12345</KursWaluty>')}`));
+    expect(half.fields.netAmountPln.value).toBe(41235);
+    const halfNegative = read(invoice(`${eurHead}<P_13_1>-100.00</P_13_1>${row('<KursWaluty>4.12345</KursWaluty>')}`));
+    expect(halfNegative.fields.netAmountPln.value).toBe(-41235);
+    const belowHalf = read(invoice(`${eurHead}<P_13_1>-100.00</P_13_1>${row('<KursWaluty>4.123449</KursWaluty>')}`));
+    expect(belowHalf.fields.netAmountPln.value).toBe(-41234);
   });
 
   it('AC-50: the KSeF number comes from a file name of the full KSeF form; faktura_01–03 have none', () => {

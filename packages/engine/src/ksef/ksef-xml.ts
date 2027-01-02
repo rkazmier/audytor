@@ -252,9 +252,9 @@ function netAmount(fa: XmlElement | null): DocumentField<Gr> {
   return found(toGr(sum), elements, elements.map(textOf).join(' + '), rule);
 }
 
-/** AC-49: kwota netto w walucie × `KursWaluty` z wierszy; wynik oznaczony jako wyliczony. */
+/** AC-49: kwota netto w walucie × `KursWaluty` z wierszy, zaokrąglona do grosza (połowa od zera); wynik oznaczony jako wyliczony. */
 function plnAmount(fa: XmlElement | null, foreign: DocumentField<Gr>): DocumentField<Gr> {
-  const rule = 'wyliczona: suma P_13_* × KursWaluty';
+  const rule = 'wyliczona: suma P_13_* × KursWaluty, zaokrąglona do pełnego grosza (połowa od zera)';
   if (foreign.value === null) return missing(rule, `Nie ustalono kwoty w walucie: ${foreign.missingReason}`);
   const rows = childrenOf(fa, 'FaWiersz');
   const rates = rows.map((row) => childOf(row, 'KursWaluty'));
@@ -269,13 +269,18 @@ function plnAmount(fa: XmlElement | null, foreign: DocumentField<Gr>): DocumentF
     return missing(rule, `Różne kursy w wierszach: ${elements.map(textOf).join(', ')}. Kwoty w PLN nie wyliczamy.`);
   }
   const product = BigInt(foreign.value) * scaled[0]!;
-  if (product % 1_000_000n !== 0n) {
-    return missing(rule, `Iloczyn ${foreign.rawText} × ${textOf(elements[0]!)} nie daje pełnych groszy; sposób zaokrąglenia czeka na decyzję biegłego.`);
-  }
-  const value = product / 1_000_000n;
+  const value = roundHalfAwayFromZero(product, 1_000_000n);
   if (value > BigInt(Number.MAX_SAFE_INTEGER) || -value > BigInt(Number.MAX_SAFE_INTEGER)) return missing(rule, 'Kwota poza zakresem.');
   const amounts = fa!.children.filter((child) => NET_FIELD.test(child.name));
   return found(toGr(Number(value)), [...amounts, ...elements], `${foreign.rawText} × ${textOf(elements[0]!)}`, rule, true);
+}
+
+/** Dzielenie całkowite z zaokrągleniem do najbliższej liczby; połowa od zera (decyzja biegłego w PR #43). */
+function roundHalfAwayFromZero(dividend: bigint, divisor: bigint): bigint {
+  const negative = dividend < 0n;
+  const magnitude = negative ? -dividend : dividend;
+  const rounded = (magnitude + divisor / 2n) / divisor;
+  return negative ? -rounded : rounded;
 }
 
 /** AC-48: `P_6`; bez niego jednakowa `P_6A` ze wszystkich wierszy. `OkresFa` albo różne daty — pole puste. */
