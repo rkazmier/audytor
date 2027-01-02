@@ -1,5 +1,5 @@
 /**
- * Kontrola kompletności ksiąg (SPEC-001, AC-9 – AC-11).
+ * Kontrola kompletności ksiąg (SPEC-001, AC-9 – AC-11, AC-73 – AC-75).
  * Każda kontrola ma wynik: zaliczona, błąd albo niesprawdzona. Kontrola, której danych format
  * nie zawiera, jest niesprawdzona, a nie zaliczona. Błąd wskazuje konkretne zapisy i konta.
  */
@@ -7,6 +7,7 @@ import type { IsoDate } from '../core/date';
 import { addGr, toGr, type Gr } from '../core/money';
 import { err, ok, type Result } from '../core/result';
 import type { AccountBalance, CheckResult, EntryLine, JournalEntry } from '../core/types';
+import type { DocumentFieldEvidence, FileRef } from '../findings/finding';
 
 export type LedgerCheckId =
   | 'line-count'
@@ -19,21 +20,35 @@ export type LedgerCheckId =
   | 'account-turnover'
   | 'duplicate-numbers'
   | 'number-gaps'
-  | 'booking-period';
+  | 'booking-period'
+  | 'file-period';
+
+/** Okres zlecenia albo okres z pliku: daty `RRRR-MM-DD` włącznie. */
+export interface DatePeriod {
+  readonly start: IsoDate;
+  readonly end: IsoDate;
+}
 
 /**
  * Powód wyniku „niesprawdzone”:
  * - `not-in-format`: format nie podaje wartości kontrolnej,
  * - `missing-entry-amounts`: format nie podaje kwot operacji wszystkich zapisów,
  * - `no-account-balances`: brak obrotów kont (ZOiS),
- * - `unknown-numbering`: numery zapisów nie mają postaci `liczba/seria`.
+ * - `unknown-numbering`: numery zapisów nie mają postaci `liczba/seria`,
+ * - `no-file-period`: format nie podaje okresu ksiąg (Excel, AC-74).
  */
-export type NotCheckedReason = 'not-in-format' | 'missing-entry-amounts' | 'no-account-balances' | 'unknown-numbering';
+export type NotCheckedReason =
+  | 'not-in-format'
+  | 'missing-entry-amounts'
+  | 'no-account-balances'
+  | 'unknown-numbering'
+  | 'no-file-period';
 
 /**
  * Pojedyncza niezgodność. `expected` i `actual` to liczba wierszy lub kwota w groszach;
  * `differenceGr` = `expected - actual` dla kwot. Dla `number-gap` `journalNo` to pierwszy brakujący
  * numer, a `expected` i `actual` to pierwszy i ostatni brakujący numer w serii (zakres luki).
+ * `period-mismatch` (AC-73) ma też `period`: okres zlecenia, okres z pliku, różniące się daty i dowód.
  */
 export interface ControlFinding {
   readonly code:
@@ -47,12 +62,24 @@ export interface ControlFinding {
     | 'account-not-in-balances'
     | 'duplicate-number'
     | 'number-gap'
-    | 'booking-outside-period';
+    | 'booking-outside-period'
+    | 'period-mismatch';
   readonly journalNo: string | null;
   readonly account: string | null;
   readonly expected: number | null;
   readonly actual: number | null;
   readonly differenceGr: Gr | null;
+  readonly period?: PeriodMismatch;
+}
+
+/** Niezgodność okresu pliku z okresem zlecenia (AC-73). Okres zlecenia pochodzi z danych zlecenia. */
+export interface PeriodMismatch {
+  readonly engagement: DatePeriod;
+  readonly file: DatePeriod;
+  /** Które daty się różnią: początek, koniec albo obie. */
+  readonly differing: readonly ('start' | 'end')[];
+  /** Pola `Naglowek/DataOd` i `Naglowek/DataDo` pliku (SPEC-002, AC-42). */
+  readonly evidence: readonly DocumentFieldEvidence[];
 }
 
 export interface LedgerCheck {
@@ -71,9 +98,13 @@ export interface LedgerControlReport {
   readonly accounts: readonly string[];
 }
 
-/** Dane wejściowe kontroli; `Ledger` z importu JPK spełnia ten typ. `null` = format nie podaje. */
+/**
+ * Dane wejściowe kontroli; `Ledger` z importu JPK spełnia ten typ. `null` = format nie podaje
+ * (`header: null` dla Excela: daty księgowania porównujemy wtedy z okresem zlecenia, AC-74).
+ */
 export interface ControlInput {
-  readonly header: { readonly periodStart: IsoDate; readonly periodEnd: IsoDate };
+  readonly source: FileRef;
+  readonly header: { readonly periodStart: IsoDate; readonly periodEnd: IsoDate } | null;
   readonly entries: readonly JournalEntry[];
   readonly unassignedLines: readonly { readonly journalNo: string; readonly line: EntryLine }[];
   readonly lineRecords: number;
@@ -87,7 +118,10 @@ export interface ControlInput {
   } | null;
 }
 
-export function controlLedger(input: ControlInput): LedgerControlReport {
+/** `engagement` to okres zlecenia; jego zmiana wymaga ponownej kontroli i nowej decyzji (AC-75). */
+export function controlLedger(input: ControlInput, engagement: DatePeriod): LedgerControlReport {
+  const filePeriod = input.header && { start: input.header.periodStart, end: input.header.periodEnd };
+  const bookingPeriod = filePeriod ?? engagement;
   const allLines = [...input.entries.flatMap((entry) => entry.lines), ...input.unassignedLines.map((u) => u.line)];
   const debit = addGr(...allLines.map((line) => line.debit));
   const credit = addGr(...allLines.map((line) => line.credit));
@@ -110,9 +144,12 @@ export function controlLedger(input: ControlInput): LedgerControlReport {
     checked(
       'booking-period',
       input.entries
-        .filter((e) => e.bookingDate < input.header.periodStart || e.bookingDate > input.header.periodEnd)
+        .filter((e) => e.bookingDate < bookingPeriod.start || e.bookingDate > bookingPeriod.end)
         .map((e) => finding('booking-outside-period', e.journalNo, null, null, null)),
     ),
+    filePeriod === null
+      ? notChecked('file-period', 'no-file-period')
+      : engagementPeriodCheck(input.source, filePeriod, engagement),
   ];
 
   const findings = checks.flatMap((check) => check.findings);
@@ -296,6 +333,25 @@ function numberGapCheck(entries: readonly JournalEntry[]): LedgerCheck {
     }
   }
   return checked('number-gaps', findings);
+}
+
+/** Zgodność to równość obu dat (odpowiedź biegłego, PR #54). */
+function engagementPeriodCheck(source: FileRef, file: DatePeriod, engagement: DatePeriod): LedgerCheck {
+  const differing = (['start', 'end'] as const).filter((side) => file[side] !== engagement[side]);
+  if (differing.length === 0) return checked('file-period', []);
+  const field = (name: 'DataOd' | 'DataDo'): DocumentFieldEvidence => ({
+    kind: 'document-field',
+    file: { name: source.name, sha256: source.sha256 },
+    field: name,
+    location: { kind: 'xml', path: `Naglowek/${name}` },
+  });
+  const period: PeriodMismatch = {
+    engagement: { start: engagement.start, end: engagement.end },
+    file,
+    differing,
+    evidence: [field('DataOd'), field('DataDo')],
+  };
+  return checked('file-period', [{ ...finding('period-mismatch', null, null, null, null), period }]);
 }
 
 function unique(values: readonly (string | null)[]): string[] {

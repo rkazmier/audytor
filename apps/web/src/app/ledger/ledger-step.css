@@ -46,6 +46,7 @@
 .findings {
   margin: 0;
   padding-left: var(--space-4);
+  white-space: pre-line;
 }
 
 .quote {
@@ -62,4 +63,18 @@
 .skipped tr > :first-child {
   width: 1%;
   white-space: nowrap;
+}
+
+.history {
+  margin: 0;
+  padding-left: var(--space-4);
+  overflow-wrap: anywhere;
+}
+
+.history p {
+  margin: 0 0 var(--space-1);
+}
+
+.history li + li {
+  margin-top: var(--space-3);
 }

@@ -1,5 +1,5 @@
 /**
- * Wczytanie ksiąg JPK i Excel w Web Workerze (SPEC-001, AC-5 – AC-11).
+ * Wczytanie ksiąg JPK i Excel w Web Workerze (SPEC-001, AC-5 – AC-11, AC-73 – AC-75).
  * Import i kontrola to funkcje silnika; tu tylko czytamy plik w kawałkach, zgłaszamy postęp
  * i obsługujemy przerwanie. Odpowiedź zawiera podsumowanie zamiast całych ksiąg.
  */
@@ -9,8 +9,8 @@ import {
   importJpk,
   proposeMapping,
   readWorkbook,
+  type DatePeriod,
   type ExcelImportError,
-  type IsoDate,
   type JpkImportError,
   type LedgerControlReport,
   type LedgerHeader,
@@ -29,15 +29,21 @@ export interface LedgerFile {
 }
 
 export type LedgerRequest =
-  | { readonly type: 'import-ledger'; readonly id: number; readonly file: LedgerFile }
+  | {
+      readonly type: 'import-ledger';
+      readonly id: number;
+      readonly file: LedgerFile;
+      /** Okres zlecenia: kontrola „Okres pliku zgodny z okresem zlecenia” (AC-73). */
+      readonly period: DatePeriod;
+    }
   | { readonly type: 'read-workbook'; readonly id: number; readonly file: LedgerFile }
   | {
       readonly type: 'import-excel';
       readonly id: number;
       readonly file: LedgerFile;
       readonly profile: MappingProfile;
-      /** Okres badania ze zlecenia: arkusz nie podaje okresu ksiąg. */
-      readonly period: { readonly start: IsoDate; readonly end: IsoDate };
+      /** Okres zlecenia: arkusz nie podaje okresu ksiąg, więc z nim porównujemy daty księgowania (AC-74). */
+      readonly period: DatePeriod;
     }
   | { readonly type: 'abort-import'; readonly id: number };
 
@@ -115,7 +121,7 @@ export function createLedgerImportHandler(post: (message: LedgerResponse) => voi
           header: ledger.header,
           entryCount: ledger.entries.length,
           lineRecords: ledger.lineRecords,
-          report: controlLedger(ledger),
+          report: controlLedger(ledger, request.period),
           skippedRows: [],
         },
       });
@@ -135,20 +141,24 @@ function previewWorkbook(id: number, bytes: Uint8Array): LedgerResponse {
   return { type: 'workbook-read', id, sheets };
 }
 
-/** Arkusz nie ma sum kontrolnych ani obrotów kont: te kontrole są „niesprawdzone” (AC-11). */
+/** Arkusz nie ma sum kontrolnych, obrotów kont ani okresu: te kontrole są „niesprawdzone” (AC-11, AC-74). */
 function excelLedger(request: Extract<LedgerRequest, { type: 'import-excel' }>, bytes: Uint8Array): LedgerResponse {
   const { id, file, profile, period } = request;
   const result = importExcel(bytes, { fileName: file.name, profile });
   if (!result.ok) return { type: 'excel-failed', id, error: result.error };
   const ledger = result.value;
-  const report = controlLedger({
-    header: { periodStart: period.start, periodEnd: period.end },
-    entries: ledger.entries,
-    unassignedLines: [],
-    lineRecords: ledger.lineRecords,
-    accounts: null,
-    control: null,
-  });
+  const report = controlLedger(
+    {
+      source: ledger.source,
+      header: null,
+      entries: ledger.entries,
+      unassignedLines: [],
+      lineRecords: ledger.lineRecords,
+      accounts: null,
+      control: null,
+    },
+    period,
+  );
   const summary = { source: ledger.source, header: null, entryCount: ledger.entries.length, lineRecords: ledger.lineRecords };
   return { type: 'ledger-imported', id, ledger: { ...summary, report, skippedRows: ledger.skippedRows } };
 }

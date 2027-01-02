@@ -1,4 +1,5 @@
-import { controlLedger, type ControlInput } from '../control/ledger-control';
+import { controlLedger, type ControlInput, type DatePeriod } from '../control/ledger-control';
+import { parseDate } from '../core/date';
 import { reconcileStatement } from '../control/statement-reconciliation';
 import { toGr } from '../core/money';
 import { err, ok } from '../core/result';
@@ -418,19 +419,26 @@ const compareDocumentsTool: Tool = {
   },
 };
 
+/** Tylko postać `RRRR-MM-DD` z poprawną datą: inny zapis dałby złe porównanie dat jako tekstu. */
+function isIsoText(value: string): boolean {
+  const parsed = parseDate(value);
+  return parsed.ok && parsed.value === value;
+}
+
 const ledgerControlTool: Tool = {
   name: 'ledger-control',
-  version: '1.0.0',
-  description: 'Kontrola ksiąg: liczby i sumy kontrolne, bilans zapisów, obroty kont, numeracja zapisów.',
+  version: '1.1.0',
+  description: 'Kontrola ksiąg: sumy kontrolne, bilans zapisów, obroty kont, numeracja, okres pliku a okres zlecenia.',
   inputs: [
     {
       kind: 'data',
       description: 'Księgi do kontroli (wynik importu JPK albo dane z Excela z okresem)',
       schema: {
         type: 'object',
-        required: ['header', 'entries', 'unassignedLines', 'lineRecords', 'accounts', 'control'],
+        required: ['header', 'source', 'entries', 'unassignedLines', 'lineRecords', 'accounts', 'control'],
         properties: {
-          header: { type: 'object', required: ['periodStart', 'periodEnd'] },
+          source: { type: 'object', required: ['name', 'sha256'] },
+          header: { type: ['object', 'null'], required: ['periodStart', 'periodEnd'] },
           entries: { type: 'array', items: { type: 'object', required: ['journalNo', 'lines'] } },
           unassignedLines: { type: 'array' },
           lineRecords: { type: 'integer', minimum: 0 },
@@ -440,7 +448,20 @@ const ledgerControlTool: Tool = {
       },
     },
   ],
-  parameters: NO_PARAMETERS,
+  parameters: {
+    type: 'object',
+    required: ['engagementPeriod'],
+    additionalProperties: false,
+    properties: {
+      engagementPeriod: {
+        type: 'object',
+        description: 'Okres zlecenia, daty RRRR-MM-DD (AC-73)',
+        required: ['start', 'end'],
+        additionalProperties: false,
+        properties: { start: { type: 'string', minLength: 10 }, end: { type: 'string', minLength: 10 } },
+      },
+    },
+  },
   result: {
     type: 'object',
     required: ['checks', 'result', 'journalNos', 'accounts'],
@@ -451,9 +472,14 @@ const ledgerControlTool: Tool = {
       accounts: { type: 'array', items: { type: 'string' } },
     },
   },
-  run: (_parameters, inputs) => {
+  run: (parameters, inputs) => {
+    const { engagementPeriod } = parameters as { engagementPeriod: { start: string; end: string } };
+    const invalid = (['start', 'end'] as const).find((side) => !isIsoText(engagementPeriod[side]));
+    if (invalid !== undefined) {
+      return Promise.resolve(err({ code: 'invalid-parameter', field: `engagementPeriod.${invalid}` }));
+    }
     const input = inputs[0] as { readonly value: ControlInput };
-    return Promise.resolve(ok(controlLedger(input.value)));
+    return Promise.resolve(ok(controlLedger(input.value, engagementPeriod as DatePeriod)));
   },
 };
 

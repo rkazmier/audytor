@@ -85,7 +85,8 @@ describe('JPK_KR_PD import', () => {
       kind: 'jpk-kr-pd',
       sha256: createHash('sha256').update(readFileSync(JPK_KR_PD)).digest('hex'),
     });
-    expect(controlLedger(pd)).toEqual(controlLedger(kr));
+    const year = { start: kr.header.periodStart, end: kr.header.periodEnd };
+    expect(controlLedger(pd, year)).toEqual(controlLedger(kr, year));
   });
 
   it('AC-4: adds the counterparty NIP and the KSeF number; both are optional', async () => {

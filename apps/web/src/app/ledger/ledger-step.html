@@ -38,14 +38,16 @@
     </dd>
     <dt>{{ t.ledger.sha256 }}</dt>
     <dd class="hash" translate="no">{{ ledger.source.sha256 }}</dd>
-    <dt>{{ ledger.header ? t.ledger.period : t.ledger.periodExcel }}</dt>
+    <dt>{{ t.ledger.period }}</dt>
     <dd class="tabular">
       @if (ledger.header; as h) {
         {{ h.periodStart }} – {{ h.periodEnd }}
       } @else {
-        {{ t.ledger.excelPeriod(periodStart(), periodEnd()) }}
+        {{ t.ledger.noFilePeriod }}
       }
     </dd>
+    <dt>{{ t.ledger.engagementPeriod }}</dt>
+    <dd class="tabular">{{ s.body.period.start }} – {{ s.body.period.end }}</dd>
     <dt>{{ t.ledger.content }}</dt>
     <dd class="tabular">{{ t.ledger.counts(ledger.entryCount, ledger.lineRecords) }}</dd>
   </dl>
@@ -76,6 +78,9 @@
   }
 
   <h2 class="section-title" id="control-title">{{ t.control.title }}</h2>
+  @if (rechecked()) {
+    <p class="status status-not-checked" role="status">{{ t.control.rechecked }}</p>
+  }
   <p class="status status-{{ report.result }}">{{ t.control.overall[report.result] }}</p>
   <div class="table-wrap">
     <table class="table controls" aria-labelledby="control-title">
@@ -143,4 +148,21 @@
   @if (report.result === 'passed' || s.decision) {
     <p class="hint next">{{ t.control.nextLater }}</p>
   }
+}
+
+@if (history().length) {
+  <h2 class="section-title" id="history-title">{{ t.control.historyTitle(history().length) }}</h2>
+  <ol class="history" aria-labelledby="history-title">
+    @for (entry of history(); track $index) {
+      <li>
+        <p class="tabular">{{ t.control.historyEntry(entry.fileName, entry.period, t.control.results[entry.report.result]) }}</p>
+        @if (entry.decision; as decision) {
+          <p>{{ t.control.saved(decision.by, decision.at) }}</p>
+          <p class="quote">{{ decision.justification }}</p>
+        } @else {
+          <p class="hint">{{ t.control.historyNoDecision }}</p>
+        }
+      </li>
+    }
+  </ol>
 }
