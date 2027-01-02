@@ -32,10 +32,20 @@
   </nav>
   <main id="main" class="content">
     <p class="tagline">{{ t.app.tagline }}</p>
-    <!-- Oba kroki zostają w pamięci: powrót do zlecenia nie gubi wczytanych ksiąg. -->
+    <!-- Kroki zostają w pamięci: powrót do zlecenia nie gubi wczytanych ksiąg ani wybranych kont. -->
     <app-order-step [hidden]="step() !== 'order'" (done)="saveOrder($event)" />
     @if (order(); as o) {
-      <app-ledger-step [hidden]="step() !== 'ledger'" [auditor]="o.auditor" [periodStart]="o.periodStart" [periodEnd]="o.periodEnd" />
+      <app-ledger-step
+        [hidden]="step() !== 'ledger'"
+        [auditor]="o.auditor"
+        [periodStart]="o.periodStart"
+        [periodEnd]="o.periodEnd"
+        (ready)="ledgerReady($event)"
+        (next)="step.set('revenue')"
+      />
+      @if (lastLedger(); as l) {
+        <app-revenue-step [hidden]="step() !== 'revenue'" [ledger]="l" [auditor]="o.auditor" />
+      }
     }
   </main>
 </div>

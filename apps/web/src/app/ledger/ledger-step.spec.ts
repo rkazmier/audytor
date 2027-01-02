@@ -81,6 +81,8 @@ function summary(report: LedgerControlReport): LedgerSummary {
     lineRecords: 584,
     report,
     skippedRows: [],
+    accounts: [],
+    accountsSource: 'zois',
   };
 }
 

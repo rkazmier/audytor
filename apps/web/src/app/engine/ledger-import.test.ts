@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { parseProfile, serializeProfile, type IsoDate, type MappingProfile } from '@audytor/engine';
+import { parseProfile, serializeProfile, type Gr, type IsoDate, type MappingProfile } from '@audytor/engine';
 import { createLedgerImportHandler, type LedgerFile, type LedgerRequest, type LedgerResponse, type SheetPreview } from './ledger-import';
 
 const root = fileURLToPath(new URL('../../../../../test-data/', import.meta.url));
@@ -176,5 +176,78 @@ describe('Excel ledger import in the worker', () => {
     expect(aborted.at(-1)).toEqual({ type: 'import-failed', id: 1, error: { code: 'aborted' } });
     const pdf = await run({ type: 'read-workbook', id: 1, file: file('2_Faktury_PDF/dok_001.pdf') });
     expect(pdf.at(-1)).toMatchObject({ type: 'excel-failed', error: { code: 'wrong-format' } });
+  });
+});
+
+const samples = JSON.parse(readFileSync(root + 'expected/samples.json', 'utf8')) as {
+  population: { count: number; sumGr: number };
+};
+
+/** Kwoty kont przychodów z AC-57 (SPEC-001); sprawozdanie równe zbiorowi z `samples.json`. */
+const account700 = 362_179_680;
+const account730 = 361_484_954;
+
+/** Jedna obsługa jak w Workerze: księgi wczytane raz, potem zbiór z wybranych kont. */
+function session(): (request: Body | Extract<LedgerRequest, { type: 'reconcile-revenue' }>) => Promise<LedgerResponse> {
+  let resolve: (message: LedgerResponse) => void = () => undefined;
+  const handle = createLedgerImportHandler((message) => {
+    if (message.type !== 'import-progress') resolve(message);
+  });
+  return (request) =>
+    new Promise((done) => {
+      resolve = done;
+      handle(request);
+    });
+}
+
+describe('revenue accounts and statement reconciliation in the worker', () => {
+  async function reconcile(path: string, accounts: readonly string[], statementAmount: number | null, profile?: MappingProfile) {
+    const send = session();
+    const request = profile
+      ? ({ type: 'import-excel', id: 1, file: file(path), profile, period: year } as const)
+      : ({ type: 'import-ledger', id: 1, file: file(path), period: year } as const);
+    const imported = await send(request);
+    if (imported.type !== 'ledger-imported') throw new Error(JSON.stringify(imported));
+    const response = await send({ type: 'reconcile-revenue', id: 2, accounts, statementAmount: statementAmount as Gr | null });
+    if (response.type !== 'revenue-reconciled') throw new Error(JSON.stringify(response));
+    return { ledger: imported.ledger, revenue: response.revenue };
+  }
+
+  it('AC-12: accounts 700-1 and 730-1 give 127 items in 126 entries', async () => {
+    const { ledger, revenue } = await reconcile('1_Ksiegi/JPK_KR_PD_2026.xml', ['700-1', '730-1'], null);
+    expect(ledger.accountsSource).toBe('zois');
+    expect(ledger.accounts.map((a) => a.account)).toEqual(expect.arrayContaining(['700-1', '730-1']));
+    expect(revenue).toMatchObject({ itemCount: samples.population.count, entryCount: 126, sum: samples.population.sumGr });
+  });
+
+  it('AC-56: shows the sum of every account, the total and the difference; AC-57 passes for JPK and Excel', async () => {
+    const jpk = await reconcile('1_Ksiegi/JPK_KR_PD_2026.xml', ['700-1', '730-1'], samples.population.sumGr);
+    expect(jpk.revenue.reconciliation).toMatchObject({
+      accounts: [
+        { account: '700-1', sum: account700 },
+        { account: '730-1', sum: account730 },
+      ],
+      accountsSum: samples.population.sumGr,
+      difference: 0,
+      result: 'passed',
+    });
+    const [sheet] = await sheets('1_Ksiegi/Ksiegi_2026.xlsx');
+    const excel = await reconcile('1_Ksiegi/Ksiegi_2026.xlsx', ['700-1', '730-1'], samples.population.sumGr, sheet!.proposal!.profile);
+    expect(excel.ledger.accountsSource).toBe('entries');
+    expect(excel.revenue.reconciliation).toEqual(jpk.revenue.reconciliation);
+  });
+
+  it('AC-58: only 700-1 leaves the 730-1 amount as a difference and fails', async () => {
+    const { revenue } = await reconcile('1_Ksiegi/JPK_KR_2026.xml', ['700-1'], samples.population.sumGr);
+    expect(revenue.reconciliation).toMatchObject({ difference: account730, result: 'failed' });
+  });
+
+  it('AC-59: without the statement amount the result is not checked', async () => {
+    const { revenue } = await reconcile('1_Ksiegi/JPK_KR_2026.xml', ['700-1', '730-1'], null);
+    expect(revenue.reconciliation).toMatchObject({ statementAmount: null, difference: null, result: 'not-checked' });
+  });
+
+  it('answers no-ledger before any ledger is read', async () => {
+    expect(await session()({ type: 'reconcile-revenue', id: 3, accounts: ['700-1'], statementAmount: null })).toEqual({ type: 'no-ledger', id: 3 });
   });
 });
