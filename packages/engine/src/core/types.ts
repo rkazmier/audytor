@@ -114,12 +114,18 @@ export type ProposedStatus = 'match' | 'difference' | 'missing' | 'unreadable';
 
 export type CheckResult = 'passed' | 'failed' | 'not-checked';
 
+/** Porównywane cechy zapisu i faktury (SPEC-001, AC-23, AC-26, AC-27). */
+export type ComparisonCheck = 'amount' | 'currency' | 'month' | 'year' | 'counterparty' | 'ksefNumber';
+
+/**
+ * Porównanie zapisu z fakturą. Jednostką jest zapis: wiersze na kontach przychodów są sumowane (AC-24).
+ * Rodzaje wyjątków to `Finding.exceptionKind` ustaleń tego zapisu.
+ */
 export interface Comparison {
-  readonly revenueLineKey: string;
+  readonly journalNo: string;
   readonly documentSha256: string | null;
-  readonly checks: Readonly<Record<string, CheckResult>>;
-  /** Rodzaj wyjątku; lista rodzajów powstaje w module `matching`. */
-  readonly exceptionKind: string | null;
+  readonly checks: Readonly<Record<ComparisonCheck, CheckResult>>;
+  readonly findingIds: readonly string[];
   readonly proposedStatus: ProposedStatus;
 }
 

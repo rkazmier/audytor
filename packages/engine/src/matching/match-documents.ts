@@ -3,14 +3,15 @@
  * Kolejność: ręczne przypisanie biegłego, numer KSeF, klucz wyszukiwania numeru dokumentu (AC-2).
  * Kwota, data i kontrahent rozstrzygają tylko niejednoznaczność kilku faktur znalezionych po numerze;
  * samo ich podobieństwo daje najwyżej podpowiedź. Niejednoznaczności nie zgadujemy.
- * Porównanie pól i propozycja statusu należą do następnego kroku (AC-23, AC-24, AC-26 do AC-28).
+ * Porównanie pól i propozycja statusu: `compareDocuments` (AC-23, AC-24, AC-26 do AC-28).
  */
 import { addGr, toGr, type Gr } from '../core/money';
-import { documentNumberKey, sameDocumentNumber, taxIdKey } from '../core/identifiers';
+import { documentNumberKey, sameDocumentNumber } from '../core/identifiers';
 import { err, ok, type Result } from '../core/result';
-import type { DocumentField, JournalEntry, SourceFile } from '../core/types';
-import { createFinding, type Evidence, type Finding, type FindingInput, type Proposer } from '../findings/finding';
+import type { JournalEntry, SourceFile } from '../core/types';
+import { createFinding, type Finding, type FindingInput, type Proposer } from '../findings/finding';
 import type { InvoiceRecord } from '../ksef/link-documents';
+import { fieldEvidence, ledgerEvidence, withoutCountry } from './evidence';
 
 /** Wersja reguł dopasowania; zmiana reguł wymaga jej podbicia (ADR-0002). */
 export const MATCHING_VERSION = '1.0.0';
@@ -157,7 +158,7 @@ export function matchDocuments(input: MatchInput): Result<MatchResult, MatchErro
           exceptionKind: 'document-number',
           explanation: { code: 'document-number', params: { ledgerNumber: candidate.entry.documentNo, documentNumber, rule } },
           effect: toGr(0),
-          evidence: [ledgerEvidence(input, candidate.entry.journalNo), ...fieldEvidence(document, 'number')],
+          evidence: [ledgerEvidence(input.ledger,candidate.entry.journalNo), ...fieldEvidence(document, 'number')],
         }),
       );
     }
@@ -169,8 +170,8 @@ export function matchDocuments(input: MatchInput): Result<MatchResult, MatchErro
           explanation: { code: 'duplicate-entry', params: { firstJournalNo: first.entry.journalNo, fileName: document.file.name } },
           effect: candidate.revenueAmount,
           evidence: [
-            ledgerEvidence(input, candidate.entry.journalNo),
-            ledgerEvidence(input, first.entry.journalNo),
+            ledgerEvidence(input.ledger,candidate.entry.journalNo),
+            ledgerEvidence(input.ledger,first.entry.journalNo),
             ...fieldEvidence(document, 'number'),
           ],
         }),
@@ -238,10 +239,6 @@ function agreementsOf({ entry, revenueAmount }: Candidate, document: InvoiceReco
   return agreements;
 }
 
-function withoutCountry(raw: string): string | null {
-  return taxIdKey(raw)?.replace(/^[A-Z]{2}(?=\d)/, '') ?? null;
-}
-
 function keyOf(document: InvoiceRecord): string | null {
   const number = document.fields.number.value;
   return number === null ? null : documentNumberKey(number);
@@ -249,20 +246,6 @@ function keyOf(document: InvoiceRecord): string | null {
 
 function refOf(document: InvoiceRecord): DocumentRef {
   return { documentSha256: document.file.sha256, fileName: document.file.name, number: document.fields.number.value };
-}
-
-function ledgerEvidence(input: MatchInput, journalNo: string): Evidence {
-  return { kind: 'ledger-entry', file: { name: input.ledger.name, sha256: input.ledger.sha256 }, journalNo, account: null };
-}
-
-function fieldEvidence(document: InvoiceRecord, field: 'number'): Evidence[] {
-  const value: DocumentField<unknown> = document.fields[field];
-  const file = { name: document.file.name, sha256: document.file.sha256 };
-  if (value.xmlPath !== null) return [{ kind: 'document-field', file, field, location: { kind: 'xml', path: value.xmlPath } }];
-  if (value.page !== null && value.position !== null) {
-    return [{ kind: 'document-field', file, field, location: { kind: 'pdf', page: value.page, position: value.position } }];
-  }
-  return [];
 }
 
 function finding(input: Omit<FindingInput, 'area' | 'unexplained' | 'proposedBy'>): Finding {
