@@ -276,6 +276,7 @@ export const pl = {
     noAccounts: 'Nie wybrano kont. Zaznacz co najmniej jedno konto przychodów.',
     population: (count: number, entries: number, sum: number) =>
       `Zbiór: ${count} ${items(count)} w ${entries} ${entries === 1 ? 'zapisie' : 'zapisach'}, razem ${formatGr(sum)}.`,
+    calculating: 'Liczenie zbioru dla wybranych kont…',
     workerError: 'Silnik nie policzył zbioru. Wczytaj księgi ponownie w kroku „Księgi”.',
     statementTitle: 'Zgodność zbioru ze sprawozdaniem',
     statementAmount: 'Kwota przychodów ze sprawozdania',

@@ -36,6 +36,8 @@ export class RevenueStep {
   private readonly statementAmount = signal<Gr | null>(null);
   protected readonly revenue = signal<RevenueResult | null>(null);
   protected readonly failure = signal(false);
+  /** Worker liczy zbiór dla bieżącego wyboru kont. */
+  protected readonly pending = signal(false);
   /** Historia wyników i decyzji (AC-60): nowy wynik unieważnia poprzednią decyzję. */
   private readonly history = signal(EMPTY_RECONCILIATION_HISTORY);
   protected readonly current = computed(() => currentReconciliation(this.history()));
@@ -65,6 +67,7 @@ export class RevenueStep {
     this.selected.set([]);
     this.revenue.set(null);
     this.failure.set(false);
+    this.pending.set(false);
     this.amountText.set('');
     this.amountError.set(false);
     this.statementAmount.set(null);
@@ -89,6 +92,7 @@ export class RevenueStep {
       if (!parsed.ok) {
         // Wynik dla poprzedniej kwoty nie dotyczy tego, co jest w polu: ukryty do poprawy kwoty.
         this.request++;
+        this.pending.set(false);
         this.amountError.set(true);
         return;
       }
@@ -101,18 +105,25 @@ export class RevenueStep {
   private async reconcile(): Promise<void> {
     const id = ++this.request;
     const accounts = this.selected();
-    if (accounts.length === 0) return this.revenue.set(null);
+    if (accounts.length === 0) {
+      this.pending.set(false);
+      return this.revenue.set(null);
+    }
     // Przy nieczytelnej kwocie odświeżamy tylko zbiór; zgodność czeka na poprawną kwotę.
     const amountReadable = !this.amountError();
     const statementAmount = amountReadable ? this.statementAmount() : null;
+    this.pending.set(true);
     try {
       const response = await this.client.request({ type: 'reconcile-revenue', accounts, statementAmount });
       if (id !== this.request) return;
+      this.pending.set(false);
       if (response.type !== 'revenue-reconciled') return this.failure.set(true);
       this.failure.set(false);
       this.revenue.set(response.revenue);
       if (amountReadable) this.history.update((h) => recordReconciliation(h, response.revenue.reconciliation));
     } catch {
+      if (id !== this.request) return;
+      this.pending.set(false);
       this.failure.set(true);
     }
   }

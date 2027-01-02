@@ -36,7 +36,9 @@
 </div>
 
 <div role="status" aria-live="polite">
-  @if (failure()) {
+  @if (pending()) {
+    <p class="hint">{{ t.revenue.calculating }}</p>
+  } @else if (failure()) {
     <p class="status status-failed">{{ t.revenue.workerError }}</p>
   } @else if (revenue(); as r) {
     <p class="tabular">{{ t.revenue.population(r.itemCount, r.entryCount, r.sum) }}</p>

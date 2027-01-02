@@ -56,6 +56,36 @@ test('przychody: błąd, różnica i decyzja biegłego (AC-58)', async ({ page }
   await capture(page, 'przychody-decyzja');
 });
 
+/**
+ * Podmienia odpowiedź Workera tylko dla liczenia zbioru: `hold` — brak odpowiedzi (liczenie trwa),
+ * `fail` — błąd Workera. Wczytanie ksiąg działa bez zmian.
+ */
+async function interceptRevenue(page: Page, mode: 'hold' | 'fail'): Promise<void> {
+  await page.addInitScript((m) => {
+    const post = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (this: Worker, ...args: Parameters<Worker['postMessage']>) {
+      if ((args[0] as { type?: string } | null)?.type !== 'reconcile-revenue') return post.apply(this, args);
+      if (m === 'fail') setTimeout(() => this.dispatchEvent(new Event('error')));
+    } as Worker['postMessage'];
+  }, mode);
+}
+
+test('przychody: wczytywanie, silnik liczy zbiór', async ({ page }) => {
+  await interceptRevenue(page, 'hold');
+  await openRevenueStep(page);
+  await page.getByLabel('700-1', { exact: true }).check();
+  await expect(page.getByText('Liczenie zbioru dla wybranych kont…')).toBeVisible();
+  await capture(page, 'przychody-wczytywanie');
+});
+
+test('przychody: błąd silnika przy liczeniu zbioru', async ({ page }) => {
+  await interceptRevenue(page, 'fail');
+  await openRevenueStep(page);
+  await page.getByLabel('700-1', { exact: true }).check();
+  await expect(page.getByText('Silnik nie policzył zbioru.')).toBeVisible();
+  await capture(page, 'przychody-blad-silnika');
+});
+
 test('przychody: niesprawdzone, bez kwoty ze sprawozdania (AC-59)', async ({ page }) => {
   await openRevenueStep(page);
   await page.getByLabel('700-1', { exact: true }).check();

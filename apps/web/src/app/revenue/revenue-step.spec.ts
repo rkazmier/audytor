@@ -10,8 +10,15 @@ const sums: Record<string, number> = { '700-1': 362_179_680, '730-1': 361_484_95
 /** Atrapa Workera: zbiór z jednej pozycji na konto, zgodność liczy silnik. */
 class FakeWorker extends EventTarget {
   readonly sent: { type: string; id: number; accounts: string[]; statementAmount: Gr | null }[] = [];
+  /** `hold`: bez odpowiedzi (liczenie trwa); `fail`: błąd Workera. */
+  mode: 'reply' | 'hold' | 'fail' = 'reply';
   postMessage(data: (typeof this.sent)[number]): void {
     this.sent.push(data);
+    if (this.mode === 'hold') return;
+    if (this.mode === 'fail') {
+      queueMicrotask(() => this.dispatchEvent(new Event('error')));
+      return;
+    }
     const items = data.accounts.map((account) => ({ account, amount: toGr(sums[account] ?? 0) }));
     const population = { accounts: data.accounts, items } as unknown as Population;
     const revenue = { itemCount: items.length, entryCount: items.length, sum: toGr(0), reconciliation: reconcileStatement(population, data.statementAmount) };
@@ -77,6 +84,22 @@ describe('RevenueStep', () => {
     await check('730-1');
     await check('700-1');
     expect(worker.sent.at(-1)?.accounts).toEqual(['700-1', '730-1']);
+  });
+
+  it('shows that the population is being calculated until the worker answers', async () => {
+    const { page, worker, check } = await render();
+    worker.mode = 'hold';
+    await check('700-1');
+    expect(text(page)).toContain('Liczenie zbioru dla wybranych kont…');
+    expect(page.querySelector('.reconciliation')).toBeNull();
+  });
+
+  it('shows the worker error with advice when the population cannot be calculated', async () => {
+    const { page, worker, check } = await render();
+    worker.mode = 'fail';
+    await check('700-1');
+    expect(text(page)).toContain('Silnik nie policzył zbioru. Wczytaj księgi ponownie w kroku „Księgi”.');
+    expect(text(page)).not.toContain('Liczenie zbioru');
   });
 
   it('AC-56: shows every account sum, the total and a zero difference as passed', async () => {
