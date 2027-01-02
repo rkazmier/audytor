@@ -1,7 +1,8 @@
 /**
  * Decyzje biegłego, zniekształcenia i progi (SPEC-001, AC-29 – AC-31).
  * Reguły są jak w formułach `Arkusz_roboczy_przychody_propozycja.xlsx` (zakładki „Test” i „Zniekształcenia”):
- * - pozycja bez decyzji nie wchodzi do sum (AC-29);
+ * - pozycja bez decyzji nie wchodzi do sum (AC-29), z wyjątkiem pozycji bez dowodu: ta jest w kwocie niewyjaśnionej
+ *   od chwili porównania do zamknięcia, także bez decyzji (AC-66, #49 odpowiedź A biegłego);
  * - decyzja zatwierdzona daje zniekształcenie w kwocie wpisanej przez biegłego;
  * - decyzja „do wyjaśnienia” albo „odrzucona” daje kwotę niewyjaśnioną w pełnej kwocie zapisu;
  * - pozycja bez dowodu zostaje w kwocie niewyjaśnionej do rozstrzygnięcia przy zamknięciu (AC-66);
@@ -13,7 +14,7 @@ import { err, ok, type Result } from '../core/result';
 import type { Comparison, Decision, DecisionKind, Engagement } from '../core/types';
 
 /** Wersja reguł sum i sygnałów; zmiana reguł wymaga jej podbicia (ADR-0002). */
-export const MISSTATEMENTS_VERSION = '1.0.0';
+export const MISSTATEMENTS_VERSION = '1.1.0';
 
 /** Pozycja testu: zapis z porównania (`EntryComparison`) z sumą wierszy na kontach przychodów. */
 export type TestedItem = Pick<Comparison, 'journalNo' | 'proposedStatus'> & { readonly revenueAmount: Gr };
@@ -45,7 +46,7 @@ export interface MaterialitySignal {
 export interface MisstatementSummary {
   readonly version: string;
   readonly items: readonly ItemResult[];
-  /** Pozycje bez decyzji; nie wchodzą do sum (AC-29). */
+  /** Pozycje bez decyzji; nie wchodzą do sum (AC-29), poza kwotą niewyjaśnioną pozycji bez dowodu (AC-66). */
   readonly undecided: readonly string[];
   /** Pozycje bez dowodu, które czekają na rozstrzygnięcie przy zamknięciu testu (AC-66). */
   readonly awaitingClosure: readonly string[];
@@ -100,11 +101,15 @@ export function summarizeMisstatements(input: MisstatementInput): Result<Misstat
   const items: ItemResult[] = [];
   for (const item of input.items) {
     const decision = decisionOf.get(item.journalNo);
+    const noEvidence = NO_EVIDENCE.has(item.proposedStatus);
     if (decision === undefined) {
       undecided.push(item.journalNo);
+      if (!noEvidence) continue;
+      // Brak dowodu jest faktem od chwili porównania: kwota jest niewyjaśniona także bez decyzji (#49, odpowiedź A biegłego).
+      awaitingClosure.push(item.journalNo);
+      items.push({ journalNo: item.journalNo, decision: null, misstatement: toGr(0), unexplained: item.revenueAmount, belowThreshold: false });
       continue;
     }
-    const noEvidence = NO_EVIDENCE.has(item.proposedStatus);
     if (noEvidence && decision.closure === null) awaitingClosure.push(item.journalNo);
     const approved = decision.kind === 'approved';
     const misstatement = !approved ? toGr(0) : decision.closure?.kind === 'full-misstatement' ? item.revenueAmount : decision.misstatement!;
