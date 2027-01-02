@@ -50,6 +50,7 @@ function summary(report: LedgerControlReport): LedgerSummary {
     entryCount: 226,
     lineRecords: 584,
     report,
+    skippedRows: [],
   };
 }
 
@@ -79,6 +80,8 @@ async function render() {
   });
   const fixture = TestBed.createComponent(LedgerStep);
   fixture.componentRef.setInput('auditor', 'Anna Przykładowa');
+  fixture.componentRef.setInput('periodStart', '2026-01-01');
+  fixture.componentRef.setInput('periodEnd', '2026-12-31');
   await fixture.whenStable();
   const page = fixture.nativeElement as HTMLElement;
   const picker = page.querySelector<HTMLInputElement>('input[type="file"]')!;

@@ -35,7 +35,7 @@
     <!-- Oba kroki zostają w pamięci: powrót do zlecenia nie gubi wczytanych ksiąg. -->
     <app-order-step [hidden]="step() !== 'order'" (done)="saveOrder($event)" />
     @if (order(); as o) {
-      <app-ledger-step [hidden]="step() !== 'ledger'" [auditor]="o.auditor" />
+      <app-ledger-step [hidden]="step() !== 'ledger'" [auditor]="o.auditor" [periodStart]="o.periodStart" [periodEnd]="o.periodEnd" />
     }
   </main>
 </div>

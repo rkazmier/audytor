@@ -16,7 +16,7 @@ async function openLedgerStep(page: Page): Promise<void> {
 }
 
 const choose = (page: Page, file: string | { name: string; mimeType: string; buffer: Buffer }) =>
-  page.locator('input[type="file"]').setInputFiles(file);
+  page.locator('input[type="file"]').first().setInputFiles(file);
 
 test('zlecenie: pusty formularz', async ({ page }) => {
   await page.goto('/');
@@ -34,7 +34,7 @@ test('zlecenie: błąd, brak danych', async ({ page }) => {
 
 test('księgi: pusty', async ({ page }) => {
   await openLedgerStep(page);
-  await expect(page.getByText('Wybierz plik JPK_KR albo JPK_KR_PD')).toBeVisible();
+  await expect(page.getByText('Wybierz plik JPK_KR, JPK_KR_PD (XML) albo księgi z Excela')).toBeVisible();
   await capture(page, 'ksiegi-pusty');
 });
 
@@ -81,4 +81,49 @@ test('księgi: niekompletne, problemy i decyzja biegłego (AC-10)', async ({ pag
   await page.getByRole('button', { name: 'Zatwierdź decyzję' }).click();
   await expect(page.getByText(/Decyzja zatwierdzona: Anna Przykładowa/)).toBeVisible();
   await capture(page, 'ksiegi-decyzja');
+});
+
+test('księgi z Excela: kreator z propozycją i wynik kontroli (AC-6)', async ({ page }) => {
+  await openLedgerStep(page);
+  await choose(page, ledgers + 'Ksiegi_2026.xlsx');
+  await expect(page.getByRole('heading', { name: 'Mapowanie kolumn' })).toBeVisible();
+  await expect(page.getByText('Propozycja systemu').first()).toBeVisible();
+  await capture(page, 'ksiegi-excel-mapowanie');
+  await page.getByRole('button', { name: 'Wczytaj księgi według mapowania' }).click();
+  await expect(page.getByText('226 zapisów, 585 wierszy')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Pominięte wiersze arkusza (1)' })).toBeVisible();
+  await capture(page, 'ksiegi-excel-gotowe');
+});
+
+test('księgi z Excela: brak konta, część komórki, pominięte wiersze i profil (AC-7, AC-8)', async ({ page }, testInfo) => {
+  await openLedgerStep(page);
+  await choose(page, ledgers + 'Przychody_2026_do_czyszczenia.xlsx');
+  await page.getByRole('button', { name: 'Wczytaj księgi według mapowania' }).click();
+  await expect(page.getByRole('alert')).toContainText('Wskaż kolumny: Konto.');
+  await expect(page.getByLabel('Kolumna: Konto')).toBeFocused();
+  await capture(page, 'ksiegi-excel-brak-kolumny');
+
+  await page.getByLabel('Kolumna: Konto').selectOption('C');
+  await page.getByLabel('Separator części: Konto').fill('|');
+  await page.getByLabel('Separator części: Konto').blur();
+  await page.getByLabel('Kolumna: Opis').selectOption('C');
+  await page.getByLabel('Separator części: Opis').fill('|');
+  await page.getByLabel('Separator części: Opis').blur();
+  await page.getByLabel('Nr części: Opis').fill('2');
+  await page.getByLabel('Nr części: Opis').blur();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Zapisz profil' }).click();
+  const profile = testInfo.outputPath('profil.json');
+  await (await download).saveAs(profile);
+
+  await page.getByRole('button', { name: 'Wczytaj księgi według mapowania' }).click();
+  await expect(page.getByText('127 wierszy')).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'OGÓŁEM | 7 236 646,34' })).toBeVisible();
+  await capture(page, 'ksiegi-excel-pominiete');
+
+  // Ten sam profil na innym pliku: silnik odrzuca niezgodny nagłówek.
+  await choose(page, ledgers + 'Ksiegi_2026.xlsx');
+  await page.locator('input[type="file"][accept^=".json"]').setInputFiles(profile);
+  await expect(page.getByText('Profil dotyczy arkusza „Wydruk z konta”')).toBeVisible();
+  await capture(page, 'ksiegi-excel-profil-blad');
 });

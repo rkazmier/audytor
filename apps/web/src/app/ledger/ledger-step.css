@@ -9,10 +9,6 @@
   margin: var(--space-1) 0 var(--space-4);
 }
 
-.tabular {
-  font-variant-numeric: tabular-nums;
-}
-
 .facts {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
@@ -34,42 +30,15 @@
   line-height: var(--text-small-line);
 }
 
-.table-wrap {
-  overflow-x: auto;
-  margin-bottom: var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-}
-
-.table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--text-table-size);
-  line-height: var(--text-table-line);
-}
-
-.table th,
-.table td {
-  padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--color-border);
-  text-align: left;
-  vertical-align: top;
-}
-
-.table thead th {
-  background: var(--color-surface-muted);
-}
-
 .table tbody th {
   font-weight: normal;
 }
 
-.table tr > :first-child {
+.controls tr > :first-child {
   width: 30%;
 }
 
-.table tr > :nth-child(2) {
+.controls tr > :nth-child(2) {
   width: 1%;
   white-space: nowrap;
 }
@@ -88,4 +57,9 @@
 
 .next {
   margin-top: var(--space-4);
+}
+
+.skipped tr > :first-child {
+  width: 1%;
+  white-space: nowrap;
 }

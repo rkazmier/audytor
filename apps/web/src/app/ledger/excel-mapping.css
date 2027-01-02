@@ -1,0 +1,50 @@
+.settings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-6);
+}
+
+.subsection {
+  margin: var(--space-4) 0 var(--space-2);
+  font-size: var(--text-body-size);
+  line-height: var(--text-body-line);
+  font-weight: var(--text-section-weight);
+}
+
+.input-short {
+  width: 8ch;
+}
+
+.preview td {
+  max-width: 24ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preview th[scope='row'] {
+  white-space: nowrap;
+}
+
+.is-header > * {
+  background: var(--color-info-bg);
+  font-weight: var(--text-section-weight);
+}
+
+.mark,
+.origin {
+  color: var(--color-text-muted);
+  font-size: var(--text-small-size);
+  font-weight: normal;
+}
+
+.actions {
+  display: flex;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.input:disabled {
+  border-color: var(--color-border);
+  background: var(--color-surface-muted);
+}

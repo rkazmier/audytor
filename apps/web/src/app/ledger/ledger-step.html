@@ -1,6 +1,6 @@
 @let s = state();
 <h1 class="title">{{ t.ledger.title }}</h1>
-<input #picker class="visually-hidden" type="file" accept=".xml,application/xml,text/xml" tabindex="-1" aria-hidden="true" (change)="read($event)" />
+<input #picker class="visually-hidden" type="file" accept=".xml,.xlsx,application/xml,text/xml,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" tabindex="-1" aria-hidden="true" (change)="read($event)" />
 
 <div role="status" aria-live="polite">
   @switch (s.kind) {
@@ -23,6 +23,9 @@
 
 @if (s.kind === 'reading') {
   <button class="btn" type="button" (click)="stop()">{{ t.ledger.abort }}</button>
+} @else if (s.kind === 'mapping') {
+  <button class="btn" type="button" (click)="picker.click()">{{ t.ledger.chooseOther }}</button>
+  <app-excel-mapping [fileName]="s.file.name" [sheets]="s.sheets" [error]="s.error" (confirm)="importExcel($event)" />
 } @else if (s.kind !== 'ready') {
   <button class="btn btn-primary" type="button" (click)="picker.click()">{{ t.ledger.choose }}</button>
 } @else {
@@ -30,20 +33,52 @@
   @let report = ledger.report;
   <dl class="facts">
     <dt>{{ t.ledger.file }}</dt>
-    <dd translate="no">{{ ledger.source.name }} ({{ ledger.header.systemCode }} {{ ledger.header.schemaVersion }})</dd>
+    <dd translate="no">
+      {{ ledger.source.name }} ({{ ledger.header ? ledger.header.systemCode + ' ' + ledger.header.schemaVersion : 'Excel' }})
+    </dd>
     <dt>{{ t.ledger.sha256 }}</dt>
     <dd class="hash" translate="no">{{ ledger.source.sha256 }}</dd>
-    <dt>{{ t.ledger.period }}</dt>
-    <dd class="tabular">{{ ledger.header.periodStart }} – {{ ledger.header.periodEnd }}</dd>
+    <dt>{{ ledger.header ? t.ledger.period : t.ledger.periodExcel }}</dt>
+    <dd class="tabular">
+      @if (ledger.header; as h) {
+        {{ h.periodStart }} – {{ h.periodEnd }}
+      } @else {
+        {{ t.ledger.excelPeriod(periodStart(), periodEnd()) }}
+      }
+    </dd>
     <dt>{{ t.ledger.content }}</dt>
     <dd class="tabular">{{ t.ledger.counts(ledger.entryCount, ledger.lineRecords) }}</dd>
   </dl>
   <button class="btn" type="button" (click)="picker.click()">{{ t.ledger.chooseOther }}</button>
 
+  @if (ledger.skippedRows.length) {
+    <h2 class="section-title" id="skipped-title">{{ t.ledger.skippedTitle(ledger.skippedRows.length) }}</h2>
+    <div class="table-wrap">
+      <table class="table skipped" aria-labelledby="skipped-title">
+        <thead>
+          <tr>
+            <th scope="col">{{ t.ledger.skippedRow }}</th>
+            <th scope="col">{{ t.ledger.skippedReason }}</th>
+            <th scope="col">{{ t.ledger.skippedText }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of ledger.skippedRows; track row.row) {
+            <tr>
+              <th scope="row" class="tabular">{{ row.row }}</th>
+              <td>{{ t.ledger.skipReasons[row.reason] }}</td>
+              <td class="tabular" translate="no">{{ row.text }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+
   <h2 class="section-title" id="control-title">{{ t.control.title }}</h2>
   <p class="status status-{{ report.result }}">{{ t.control.overall[report.result] }}</p>
   <div class="table-wrap">
-    <table class="table" aria-labelledby="control-title">
+    <table class="table controls" aria-labelledby="control-title">
       <thead>
         <tr>
           <th scope="col">{{ t.control.check }}</th>
