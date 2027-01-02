@@ -2,6 +2,7 @@
 
 - Status: zakres zatwierdzony przez właściciela 2026-12-28. Pytania do biegłego: sekcja 4.
 - Zmiany po przeglądzie Eksperta badania (#37, odpowiedzi biegłego Q2, Q3, Q5, Q6 i uwagi 7, 9–12, 14): AC-13, AC-17, AC-23, AC-29, AC-30, AC-61–AC-70.
+- Zmiany po decyzjach w PR #49 (właściciel: odpowiedź B o kolumnie `T`; biegły: odpowiedź A o pozycjach bez dowodu): AC-29, AC-32.
 - Zadania: `scripts/zadania/01`–`18`
 
 ## 1. Cel
@@ -80,7 +81,7 @@ Sprawdza, czy wybrane konta składają się na całą kwotę przychodów w spraw
 - **AC-28**: Przypadki T01–T18 mają status i rodzaj wyjątku z `cases.json`. Faktura T19 jest na liście dokumentów bez zapisu, z informacją, że test kompletności jest poza zakresem.
 
 ### Ocena i wynik
-- **AC-29**: Decyzje: zatwierdzona, do wyjaśnienia, odrzucona z komentarzem. Dopóki nie ma decyzji, pozycja nie wchodzi do sum.
+- **AC-29**: Decyzje: zatwierdzona, do wyjaśnienia, odrzucona z komentarzem. Dopóki nie ma decyzji, pozycja nie wchodzi do sum. Wyjątek: pozycja bez dowodu (brak dokumentu, nieczytelna) jest w sumie „niewyjaśnione” od chwili porównania do zamknięcia (AC-66), także bez decyzji.
 - **AC-65**: Zatwierdzona decyzja ze zniekształceniem ma rodzaj wybrany przez biegłego: faktyczne, z osądu albo z projekcji. System rodzaju nie podpowiada. Eksport i podsumowanie podają osobne sumy każdego rodzaju i sumę razem.
 - **AC-66**: Zamknięcie testu wymaga decyzji dla każdej pozycji bez dowodu (brak dokumentu, nieczytelna): procedura alternatywna z opisem i dowodem (plik z SHA-256 albo opis dokumentu) albo zniekształcenie w pełnej kwocie zapisu. Pozycji próby nie można wymienić na inną ani usunąć z próby. Do zamknięcia kwota pozostaje w sumie „niewyjaśnione”.
 - **AC-67**: Decyzję może przejrzeć druga osoba: przeglądający, data i zakres przeglądu (pozycja, cały test). Eksport pokazuje wykonawcę i przeglądającego przy każdej decyzji oraz informację: „Osoby wpisano ręcznie, aplikacja nie ma kont użytkowników”. Brak przeglądu jest widoczny, ale nie blokuje eksportu.
@@ -88,7 +89,7 @@ Sprawdza, czy wybrane konta składają się na całą kwotę przychodów w spraw
 - **AC-68**: Podsumowanie pokazuje sumę zniekształceń poniżej progu błędów jawnie nieistotnych i ich liczbę: dla przykładowych decyzji 3,00 zł, 1 pozycja (T10).
 - **AC-69**: Biegły może wyłączyć pozycję spod progu (np. oznaka oszustwa, powód jakościowy) z uzasadnieniem. Pozycja wyłączona wchodzi do sumy „od progu” mimo niskiej kwoty: po wyłączeniu T10 suma od progu wynosi 230 568,15 zł.
 - **AC-31**: Porównanie z istotnością wykonawczą i ogólną jest sygnałem; wniosek wpisuje biegły.
-- **AC-32**: Eksport ma zakładki, kolumny i formuły jak `Arkusz_roboczy_przychody_propozycja.xlsx`, pliki źródłowe z SHA-256 oraz pełny opis próby.
+- **AC-32**: Eksport ma zakładki, kolumny i formuły jak `Arkusz_roboczy_przychody_propozycja.xlsx`, pliki źródłowe z SHA-256 oraz pełny opis próby. Odstępstwa od wzoru: `W` to kwota z decyzji biegłego; `T` to status z silnika (wartość, nie formuła; lista wyboru dla dopisanych wierszy i notatka, że się nie przelicza); `X` liczy się według AC-29 i AC-66 z kolumną `AA` „Zamknięcie”; „Zniekształcenia” pokazują liczbę pozycji bez decyzji i pozycji bez dowodu bez zamknięcia z uwagą „Test niezamknięty”. Sumy w Excelu są takie same jak w silniku.
 - **AC-70**: Przy każdym pliku źródłowym biegły wpisuje, kto go przekazał, kiedy i w jaki sposób (np. e-mail, nośnik, portal klienta). Pola są opcjonalne, ale puste są widoczne w eksporcie jako „nie wpisano”. Wartość odczytana z nazwy pliku (np. numer KSeF, AC-50) ma źródło „nazwa pliku od jednostki”.
 - **AC-33**: Zamknięcie karty nie gubi pracy. Plik projektu przywraca ją na innym komputerze; zawiera dane i decyzje, ale nie pliki PDF, które trzeba wskazać ponownie (sprawdzane po SHA-256).
 - **AC-34**: Podczas całego scenariusza aplikacja nie wysyła żadnego żądania poza własny adres. Pilnuje tego polityka CSP i test E2E.

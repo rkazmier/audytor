@@ -154,7 +154,7 @@ describe('workpaper export (SPEC-001)', () => {
   });
 
   it('AC-32: W is the amount from the decision and X follows AC-29 and AC-66 (answer 1A in #13)', () => {
-    expect(exported['Test']!['X5']!.f).toBe('IF(OR(H5="",V5=""),0,IF(V5<>"Zatwierdzona",H5,IF(AND(OR(T5="Brak dokumentu",T5="Nieczytelna"),AA5=""),H5,0)))');
+    expect(exported['Test']!['X5']!.f).toBe('IF(H5="",0,IF(AND(OR(T5="Brak dokumentu",T5="Nieczytelna"),AA5=""),H5,IF(OR(V5="",V5="Zatwierdzona"),0,H5)))');
     expect(TEST_FORMULAS['X']).toContain('AA#=""');
     expect(exported['Test']!['W55']).toEqual({});
     for (const item of cases) {
@@ -188,7 +188,26 @@ describe('workpaper export (SPEC-001)', () => {
     const sheet = load(out.value.bytes)['Test']!;
     expect([sheet['K5'], sheet['L5'], sheet['N5']!.v !== undefined]).toEqual([{}, {}, true]);
     expect(sheet['T5']).toEqual({ v: 'Nieczytelna' });
-    expect(sheet['X5']!.f).toContain('T5="Nieczytelna"),AA5=""),H5,0)');
+    expect(sheet['X5']!.f).toContain('T5="Nieczytelna"),AA5=""),H5,');
+  });
+
+  it('AC-32: an item without evidence counts as unexplained before any decision and the sheet shows the test is not closed (answer A in #49)', () => {
+    // X przed decyzją: pierwszy warunek po pustym H to brak dowodu bez zamknięcia, bez sprawdzania V.
+    expect(TEST_FORMULAS['X']!.indexOf('AA#=""),H#')).toBeLessThan(TEST_FORMULAS['X']!.indexOf('V#'));
+    const out = exportWorkpaper({ ...INPUT, decisions: [] });
+    if (!out.ok) throw new Error(JSON.stringify(out.error));
+    const sheet = load(out.value.bytes)['Zniekształcenia']!;
+    expect(sheet['A16']!.v).toBe('Pozycje bez decyzji biegłego');
+    expect(sheet['B16']!.f).toBe('COUNTIFS(Test!$H$5:$H$55,"<>",Test!$V$5:$V$55,"")');
+    expect(sheet['C16']!.f).toBe('IF(B16+B17>0,"Test niezamknięty","")');
+    expect(sheet['B17']!.f).toBe('COUNTIFS(Test!$T$5:$T$55,"Brak dokumentu",Test!$AA$5:$AA$55,"")+COUNTIFS(Test!$T$5:$T$55,"Nieczytelna",Test!$AA$5:$AA$55,"")');
+    expect(sheet['A18']!.v).toBe('Wniosek biegłego');
+  });
+
+  it('AC-32: T has a list of statuses for rows added by hand and a note that it does not recalculate', () => {
+    const xml = strFromU8(unzipSync(result.value.bytes)['xl/worksheets/sheet2.xml']!);
+    expect(xml).toContain('<dataValidations count="5"><dataValidation type="list" allowBlank="1" sqref="T5:T55"><formula1>"Zgodna,Różnica,Brak dokumentu,Nieczytelna"</formula1>');
+    expect(exported['Test']!['A2']!.v).toContain('nie przelicza się');
   });
 
   it('AC-32: the engagement sheet carries the engagement and thresholds; source files are listed with SHA-256', () => {

@@ -102,13 +102,24 @@ describe('misstatements (SPEC-001)', () => {
 
   it('AC-29: an item without a decision is not in the sums and is listed as undecided', () => {
     const t01 = journalOf('T01');
-    const t05 = journalOf('T05');
-    const summary = summarize({ decisions: SHEET_DECISIONS.filter((item) => ![t01, t05].includes(item.journalNo)) });
-    expect(summary.undecided).toEqual([t01, t05]);
+    const summary = summarize({ decisions: SHEET_DECISIONS.filter((item) => item.journalNo !== t01) });
+    expect(summary.undecided).toEqual([t01]);
     expect(summary.misstatements).toBe(23_056_815 - 900_000);
-    expect(summary.unexplained).toBe(41_190_000 - 8_840_000);
+    expect(summary.unexplained).toBe(41_190_000);
     expect(summary.items.map((item) => item.journalNo)).not.toContain(t01);
-    expect(summarize({ decisions: [] })).toMatchObject({ misstatements: 0, fromThreshold: 0, unexplained: 0, undecided: ITEMS.map((item) => item.journalNo) });
+  });
+
+  it('AC-66: an item without evidence is unexplained from the comparison until closure, also without a decision (answer A in #49)', () => {
+    const t05 = journalOf('T05');
+    const summary = summarize({ decisions: SHEET_DECISIONS.filter((item) => item.journalNo !== t05) });
+    expect(summary.undecided).toEqual([t05]);
+    expect(summary.awaitingClosure).toEqual(NO_EVIDENCE.map(journalOf));
+    expect(summary.unexplained).toBe(41_190_000);
+    expect(summary.items.find((item) => item.journalNo === t05)).toEqual({ journalNo: t05, decision: null, misstatement: 0, unexplained: 8_840_000, belowThreshold: false });
+    const none = summarize({ decisions: [] });
+    expect(none).toMatchObject({ misstatements: 0, fromThreshold: 0, unexplained: 41_190_000, undecided: ITEMS.map((item) => item.journalNo) });
+    expect(none.awaitingClosure).toEqual(NO_EVIDENCE.map(journalOf));
+    expect(none.overallMateriality).toEqual({ threshold: 40_000_000, compared: 41_190_000, exceeded: true });
   });
 
   it('AC-29: "to clarify" and "rejected" put the full entry amount in unexplained, not in misstatements', () => {

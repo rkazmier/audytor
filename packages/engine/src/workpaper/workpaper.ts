@@ -21,7 +21,7 @@ import { canonicalJson } from '../tools/canonical';
 import { STYLE as S, writeWorkbook, type Cell, type SheetSpec } from './xlsx-writer';
 
 /** Wersja układu arkusza; zmiana kolumn lub formuł wymaga jej podbicia (ADR-0002). */
-export const WORKPAPER_VERSION = '1.0.0';
+export const WORKPAPER_VERSION = '1.1.0';
 
 /** Dokument pozycji testu: plik i strona oraz pola faktury (`null`, gdy ich nie odczytano). */
 export interface WorkpaperDocument {
@@ -80,14 +80,16 @@ const FILE_KIND: Record<SourceFileKind, string> = { 'jpk-kr': 'JPK_KR', 'jpk-kr-
  * Formuły wiersza zakładki „Test”; `#` to numer wiersza. `O`–`R` jak we wzorze, `X` według AC-29 i AC-66.
  * `T` nie ma formuły: to status silnika (`STATUS`), więc sumy zawsze są takie same jak w `summarizeMisstatements`.
  * Formuła ze wzoru dałaby „Różnica” dla faktury czytelnej, z kwotą, ale bez dat, a silnik daje „Nieczytelna”.
+ * `X`: pozycja bez dowodu jest niewyjaśniona do zamknięcia także bez decyzji (#49, odpowiedź A biegłego).
  */
 export const TEST_FORMULAS: Readonly<Record<string, string>> = {
   O: 'IF(OR(H#="",N#=""),0,ROUND(H#-N#,2))',
   P: 'IF(OR(F#="",AND(K#="",L#="")),"",IF(AND(MONTH(F#)=MONTH(IF(K#<>"",K#,L#)),YEAR(F#)=YEAR(IF(K#<>"",K#,L#))),"tak","nie"))',
   Q: 'IF(OR(F#="",AND(K#="",L#="")),"",IF(YEAR(F#)=YEAR(IF(K#<>"",K#,L#)),"tak","nie"))',
   R: 'IF(OR(G#="",M#=""),"",IF(TRIM(G#)=TRIM(M#),"tak","nie"))',
-  X: 'IF(OR(H#="",V#=""),0,IF(V#<>"Zatwierdzona",H#,IF(AND(OR(T#="Brak dokumentu",T#="Nieczytelna"),AA#=""),H#,0)))',
+  X: 'IF(H#="",0,IF(AND(OR(T#="Brak dokumentu",T#="Nieczytelna"),AA#=""),H#,IF(OR(V#="",V#="Zatwierdzona"),0,H#)))',
 };
+const T_NOTE = 'Kolumnę „Propozycja statusu” wypełnia Audytor i nie przelicza się; po zmianie danych dokumentu wczytaj je ponownie. W dopisanym wierszu wybierz status z listy.';
 const FIRST_ROW = 5;
 /** Wzór ma 51 wierszy pozycji (5–55); dłuższa próba wydłuża zakres formuł. */
 const MIN_ROWS = 51;
@@ -154,7 +156,7 @@ const TEST_HEADERS = [
 function testSheet({ items, decisions }: WorkpaperInput, results: readonly ItemResult[], last: number): SheetSpec {
   const decisionOf = new Map(decisions.map((decision) => [decision.journalNo, decision]));
   const resultOf = new Map(results.map((result) => [result.journalNo, result]));
-  const rows: Cell[][] = [[text('Porównanie ksiąg z dokumentami', S.title)], []];
+  const rows: Cell[][] = [[text('Porównanie ksiąg z dokumentami', S.title)], [text(T_NOTE, S.note)]];
   const band = (label: string): Cell => text(label, S.band);
   const bands: Cell[] = [];
   [['Pozycja', 0], ['Księgi', 2], ['Dokument', 8], ['Porównanie', 14], ['Ocena biegłego', 20]].forEach(([label, c]) => (bands[c as number] = band(label as string)));
@@ -209,7 +211,7 @@ function testSheet({ items, decisions }: WorkpaperInput, results: readonly ItemR
     frozen: { columns: 5, rows: 4 },
     extra:
       `<conditionalFormatting sqref="T${FIRST_ROW}:T${last}">${status('Zgodna', 1, 0)}${status('Różnica', 2, 1)}${status('Brak dokumentu', 3, 2)}${status('Nieczytelna', 4, 2)}</conditionalFormatting>` +
-      `<dataValidations count="4">${list('S', [...new Set(Object.values(EXCEPTION))])}${list('V', Object.values(DECISION))}${list('B', ['Losowa', 'Systematyczna', 'MUS', 'Celowa', 'Własna'])}${list('AA', ['Procedura alternatywna', 'Zniekształcenie w pełnej kwocie'])}</dataValidations>`,
+      `<dataValidations count="5">${list('T', Object.values(STATUS))}${list('S', [...new Set(Object.values(EXCEPTION))])}${list('V', Object.values(DECISION))}${list('B', ['Losowa', 'Systematyczna', 'MUS', 'Celowa', 'Własna'])}${list('AA', ['Procedura alternatywna', 'Zniekształcenie w pełnej kwocie'])}</dataValidations>`,
   };
 }
 
@@ -245,8 +247,9 @@ function misstatementsSheet(last: number): SheetSpec {
       row('Kwoty niewyjaśnione (PLN)', formula(`SUM(${range('X')})`), 'Nie są jeszcze błędem; wymagają dowodu'),
       row('Zniekształcenia przekraczają istotność wykonawczą?', formula('IF(ABS(B12)>Zlecenie!B18,"TAK","NIE")', S.flag)),
       row('Zniekształcenia z kwotami niewyjaśnionymi przekraczają istotność ogólną?', formula('IF(ABS(B12)+B13>Zlecenie!B17,"TAK","NIE")', S.flag), 'Sygnał do dalszych procedur'),
-      [],
-      [],
+      // Stan testu (KSB 230 par. 8): pozycje bez decyzji i pozycje bez dowodu przed zamknięciem (AC-29, AC-66).
+      [text('Pozycje bez decyzji biegłego', S.label), formula(`COUNTIFS(${range('H')},"<>",${range('V')},"")`, S.count), formula('IF(B16+B17>0,"Test niezamknięty","")', S.computedText)],
+      row('Pozycje bez dowodu bez zamknięcia (AC-66)', formula(`COUNTIFS(${range('T')},"Brak dokumentu",${range('AA')},"")+COUNTIFS(${range('T')},"Nieczytelna",${range('AA')},"")`, S.count), 'Kwota jest w kwotach niewyjaśnionych do zamknięcia'),
       [text('Wniosek biegłego', S.bold)],
       [{ style: S.conclusion }],
     ],
