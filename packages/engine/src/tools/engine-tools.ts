@@ -2,7 +2,8 @@ import { controlLedger, type ControlInput } from '../control/ledger-control';
 import { reconcileStatement } from '../control/statement-reconciliation';
 import { toGr } from '../core/money';
 import { err, ok } from '../core/result';
-import type { JournalEntry, SourceFile } from '../core/types';
+import type { Decision, JournalEntry, SourceFile } from '../core/types';
+import { MISSTATEMENTS_VERSION, summarizeMisstatements, type TestedItem, type Thresholds } from '../misstatements/misstatements';
 import { importExcel } from '../import-excel/import-excel';
 import { EXCEL_FIELDS, type MappingProfile } from '../import-excel/mapping';
 import { importJpkKr, importJpkKrPd } from '../import-jpk/jpk-kr';
@@ -597,6 +598,77 @@ const statementReconciliationTool: Tool = {
   },
 };
 
+const GR: JsonSchema = { type: 'integer' };
+const SIGNAL: JsonSchema = {
+  type: 'object',
+  required: ['threshold', 'compared', 'exceeded'],
+  properties: { threshold: GR, compared: GR, exceeded: { type: 'boolean' } },
+};
+
+const misstatementsTool: Tool = {
+  name: 'misstatements',
+  version: MISSTATEMENTS_VERSION,
+  description:
+    'Sumuje decyzje biegłego: zatwierdzone zniekształcenia, sumę od progu błędów jawnie nieistotnych, zniekształcenia poniżej progu i kwoty niewyjaśnione. Porównanie z istotnością wykonawczą i ogólną jest tylko sygnałem; wniosek wpisuje biegły.',
+  inputs: [
+    {
+      kind: 'data',
+      description: 'Porównanie zapisów z fakturami (wynik compare-documents)',
+      schema: { type: 'object', required: ['comparisons'], properties: { comparisons: { type: 'array' } } },
+    },
+  ],
+  parameters: {
+    type: 'object',
+    required: ['decisions', 'thresholds'],
+    additionalProperties: false,
+    properties: {
+      decisions: {
+        type: 'array',
+        items: {
+          type: 'object',
+          required: ['journalNo', 'kind', 'misstatement', 'closure', 'by', 'at', 'comment'],
+          additionalProperties: false,
+          properties: {
+            journalNo: { type: 'string', minLength: 1 },
+            kind: { enum: ['approved', 'to-clarify', 'rejected'] },
+            misstatement: { type: ['integer', 'null'] },
+            closure: { type: ['object', 'null'], required: ['kind'], properties: { kind: { enum: ['alternative-procedure', 'full-misstatement'] } } },
+            by: { type: 'string' },
+            at: { type: 'string' },
+            comment: { type: 'string' },
+          },
+        },
+      },
+      thresholds: {
+        type: 'object',
+        required: ['overallMateriality', 'performanceMateriality', 'clearlyTrivialThreshold'],
+        additionalProperties: false,
+        properties: { overallMateriality: GR, performanceMateriality: GR, clearlyTrivialThreshold: GR },
+      },
+    },
+  },
+  result: {
+    type: 'object',
+    required: ['version', 'items', 'undecided', 'awaitingClosure', 'misstatements', 'fromThreshold', 'belowThreshold', 'unexplained', 'performanceMateriality', 'overallMateriality'],
+    properties: {
+      items: { type: 'array', items: { type: 'object', required: ['journalNo', 'decision', 'misstatement', 'unexplained', 'belowThreshold'] } },
+      undecided: { type: 'array', items: { type: 'string' } },
+      awaitingClosure: { type: 'array', items: { type: 'string' } },
+      misstatements: GR,
+      fromThreshold: GR,
+      belowThreshold: { type: 'object', required: ['sum', 'count'], properties: { sum: GR, count: { type: 'integer', minimum: 0 } } },
+      unexplained: GR,
+      performanceMateriality: SIGNAL,
+      overallMateriality: SIGNAL,
+    },
+  },
+  run: (parameters, inputs) => {
+    const { decisions, thresholds } = parameters as { decisions: Decision[]; thresholds: Thresholds };
+    const { comparisons } = (inputs[0] as { readonly value: { readonly comparisons: TestedItem[] } }).value;
+    return Promise.resolve(summarizeMisstatements({ items: comparisons, decisions, thresholds }));
+  },
+};
+
 /** Rejestr z narzędziami silnika (AC-36). Następne moduły dopisują tu swoje narzędzia. */
 export function createEngineRegistry(): ToolRegistry {
   const registry = new ToolRegistry();
@@ -612,5 +684,6 @@ export function createEngineRegistry(): ToolRegistry {
   registry.register(linkDocumentsTool);
   registry.register(matchDocumentsTool);
   registry.register(compareDocumentsTool);
+  registry.register(misstatementsTool);
   return registry;
 }

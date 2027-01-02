@@ -131,17 +131,31 @@ export interface Comparison {
 
 export type DecisionKind = 'approved' | 'to-clarify' | 'rejected';
 
+/** Plik dowodu procedury alternatywnej (nazwa i SHA-256) albo opis dokumentu (AC-66). */
+export type ClosureEvidence =
+  | { readonly kind: 'file'; readonly name: string; readonly sha256: string }
+  | { readonly kind: 'description'; readonly text: string };
+
 /**
- * Decyzja biegłego; jedyne miejsce zatwierdzenia ustalenia (AC-43). Osobę i czas przekazuje interfejs;
- * silnik ich nie odczytuje. Pełny zakres pól (AC-72) dochodzi w zadaniu decyzji.
+ * Rozstrzygnięcie pozycji bez dowodu (brak dokumentu, nieczytelna) przy zamknięciu testu (AC-66):
+ * procedura alternatywna z opisem i dowodem albo zniekształcenie w pełnej kwocie zapisu.
+ */
+export type Closure =
+  | { readonly kind: 'alternative-procedure'; readonly description: string; readonly evidence: ClosureEvidence }
+  | { readonly kind: 'full-misstatement' };
+
+/**
+ * Decyzja biegłego o pozycji testu; jedyne miejsce zatwierdzenia ustalenia (AC-43). Pozycją jest zapis,
+ * jak w porównaniu (AC-24): jeden wiersz arkusza roboczego. Osobę i czas przekazuje interfejs;
+ * silnik ich nie odczytuje. Rodzaj zniekształcenia, wyłączenie spod progu, przegląd i wersje (AC-72) dochodzą osobno.
  */
 export interface Decision {
-  readonly revenueLineKey: string;
-  /** Identyfikator ustalenia (`Finding.id`); `null` dla pozycji bez ustalenia. */
-  readonly findingId: string | null;
+  readonly journalNo: string;
   readonly kind: DecisionKind;
-  /** Kwota zniekształcenia wpisana przez biegłego; `null`, gdy jej nie wpisano. */
+  /** Kwota zniekształcenia wpisana przez biegłego (plus = zawyżenie); tylko przy decyzji zatwierdzonej. */
   readonly misstatement: Gr | null;
+  /** Rozstrzygnięcie zamknięcia; tylko dla pozycji bez dowodu i decyzji zatwierdzonej. */
+  readonly closure: Closure | null;
   readonly by: string;
   readonly at: string;
   readonly comment: string;
