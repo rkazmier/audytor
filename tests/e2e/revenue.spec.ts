@@ -93,3 +93,48 @@ test('przychody: niesprawdzone, bez kwoty ze sprawozdania (AC-59)', async ({ pag
   await expect(page.getByText('Niesprawdzone: nie wpisano kwoty ze sprawozdania.')).toBeVisible();
   await capture(page, 'przychody-niesprawdzone');
 });
+
+/** Zbiór z kont 700-1 i 730-1 zgodny ze sprawozdaniem; dalej dobór próby. */
+async function openSampling(page: Page): Promise<void> {
+  await openRevenueStep(page);
+  await page.getByLabel('700-1', { exact: true }).check();
+  await page.getByLabel('730-1', { exact: true }).check();
+  await statement(page).fill('7 236 646,34');
+  await statement(page).press('Tab');
+  await expect(page.getByText('Próba jest pusta.')).toBeVisible();
+}
+
+test('próba: gotowe, MUS i metoda własna (AC-16, AC-17, AC-18)', async ({ page }) => {
+  await openSampling(page);
+  await page.getByLabel('Interwał').fill('100 000,00');
+  await page.getByLabel('Start', { exact: true }).fill('37 000,00');
+  await page.getByRole('button', { name: 'Dodaj metodę do próby' }).click();
+  await expect(page.getByText('Wybrano: 68 pozycji. Algorytm: mus/1.')).toBeVisible();
+  await page.getByLabel('Metoda doboru').selectOption({ label: 'Metoda własna' });
+  await page.getByLabel('Nazwa metody').fill('Korekty roku');
+  await page.getByLabel('Uzasadnienie metody').fill('Ryzyko korekt przychodów na koniec roku.');
+  await page.getByLabel('Wklejona lista').check();
+  await page.getByLabel('Lista pozycji').fill('11/SP/08/2026');
+  await page.getByRole('button', { name: 'Dodaj metodę do próby' }).click();
+  await expect(page.getByText('Metody w próbie (2)')).toBeVisible();
+  await expect(page.getByText('Próba zawiera metody oznaczone „nie przenosić na cały zbiór”.')).toBeVisible();
+  await expect(page.getByText('Próba: 69 pozycji z 127 w zbiorze')).toBeVisible();
+  await page.getByRole('heading', { name: 'Dobór próby' }).scrollIntoViewIfNeeded();
+  await capture(page, 'proba-gotowe');
+});
+
+test('próba: błąd parametru metody', async ({ page }) => {
+  await openSampling(page);
+  await page.getByLabel('Interwał').fill('100 000,00');
+  await page.getByLabel('Start', { exact: true }).fill('200 000,00');
+  await page.getByRole('button', { name: 'Dodaj metodę do próby' }).click();
+  await expect(page.getByText('Wpisz kwotę większą od 0,00 i nie większą niż interwał.')).toBeVisible();
+  await expect(page.getByLabel('Start', { exact: true })).toBeFocused();
+  await capture(page, 'proba-blad');
+});
+
+test('próba: pusty, bez metod', async ({ page }) => {
+  await openSampling(page);
+  await page.getByRole('heading', { name: 'Dobór próby' }).scrollIntoViewIfNeeded();
+  await capture(page, 'proba-pusty');
+});

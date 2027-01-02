@@ -1,0 +1,149 @@
+<h2 class="section-title" id="sampling-title">{{ t.sampling.title }}</h2>
+<p class="hint">{{ t.sampling.hint }}</p>
+
+<ng-template #control let-f>
+  @let err = invalid(f.name);
+  <div class="field">
+    <label [for]="f.id">{{ t.sampling.fields[f.name] }}</label>
+    @if (f.kind === 'long') {
+      <textarea
+        class="input"
+        [id]="f.id"
+        [name]="f.name"
+        [value]="value(f.name)"
+        (input)="typed(f.name, $event)"
+        [attr.spellcheck]="f.name === 'list' ? 'false' : null"
+        [attr.aria-invalid]="err ? 'true' : null"
+        [attr.aria-describedby]="describedBy(f)"
+      ></textarea>
+    } @else {
+      <input
+        class="input"
+        [class.tabular]="f.kind !== 'text'"
+        [id]="f.id"
+        [name]="f.name"
+        [type]="f.kind === 'date' ? 'date' : 'text'"
+        [attr.inputmode]="f.kind === 'int' ? 'numeric' : f.kind === 'amount' ? 'decimal' : null"
+        autocomplete="off"
+        [attr.spellcheck]="f.name === 'name' || f.name.endsWith('counterparty') || f.name.endsWith('descriptionContains') ? null : 'false'"
+        [value]="value(f.name)"
+        (input)="typed(f.name, $event)"
+        [attr.aria-invalid]="err ? 'true' : null"
+        [attr.aria-describedby]="describedBy(f)"
+      />
+    }
+    <p class="{{ err ? 'field-error' : 'field-hint' }}" [id]="f.id + '-note'" aria-live="polite">
+      {{ err ? error()?.message : (t.sampling.notes[f.name] ?? '') }}
+    </p>
+  </div>
+</ng-template>
+
+<form class="method-form" novalidate aria-labelledby="sampling-title" (submit)="add($event)">
+  <div class="field">
+    <label for="sample-method">{{ t.sampling.method }}</label>
+    <select id="sample-method" class="input" name="method" [value]="method()" (change)="typed('method', $event)">
+      @for (m of methodNames; track m) {
+        <option [value]="m" [selected]="m === method()">{{ t.sampling.methods[m] }}</option>
+      }
+    </select>
+  </div>
+  @if (method() === 'custom') {
+    <ng-container *ngTemplateOutlet="control; context: { $implicit: { name: 'name', id: fieldId('name'), kind: 'text' } }" />
+    <ng-container *ngTemplateOutlet="control; context: { $implicit: { name: 'justification', id: fieldId('justification'), kind: 'long' } }" />
+    <fieldset class="source">
+      <legend>{{ t.sampling.source }}</legend>
+      @for (s of sources; track s) {
+        <label class="pick">
+          <input type="radio" name="source" [value]="s" [checked]="customSource() === s" (change)="typed('source', $event)" />
+          {{ t.sampling.sources[s] }}
+        </label>
+      }
+    </fieldset>
+  }
+  @if (method() === 'characteristics' || (method() === 'custom' && customSource() === 'rule')) {
+    <p class="{{ invalid('rule') ? 'field-error' : 'field-hint' }}" id="sample-rule-note" aria-live="polite">
+      {{ invalid('rule') ? error()?.message : t.sampling.ruleHint }}
+    </p>
+  }
+  <div class="parameters">
+    @for (f of fields(); track f.name) {
+      <ng-container *ngTemplateOutlet="control; context: { $implicit: f }" />
+    }
+  </div>
+  <button class="btn" type="submit">{{ t.sampling.add }}</button>
+</form>
+
+<div role="status" aria-live="polite">
+  @if (pending()) {
+    <p class="hint">{{ t.sampling.calculating }}</p>
+  } @else if (failure()) {
+    <p class="status status-failed">{{ t.sampling.workerError }}</p>
+  } @else if (!sample()) {
+    <p class="hint">{{ t.sampling.empty }}</p>
+  }
+</div>
+
+@if (sample(); as s) {
+  @if (!pending() && !failure()) {
+    <h3 class="subsection-title" id="sample-methods-title">{{ t.sampling.methodsTitle(s.methods.length) }}</h3>
+    <ol class="methods" aria-labelledby="sample-methods-title">
+      @for (m of s.methods; track $index; let i = $index) {
+        <li>
+          <div class="method-head">
+            <strong>{{ t.sampling.methods[m.method] }}</strong>
+            <span class="tabular">{{ t.sampling.describe(m) }}</span>
+            <button class="btn" type="button" (click)="remove(i)" [attr.aria-label]="t.sampling.removeLabel(i + 1)">
+              {{ t.sampling.remove }}
+            </button>
+          </div>
+          @if (m.parameters['justification']; as j) {
+            <p class="quote">{{ j }}</p>
+          }
+          <p class="meta tabular">
+            {{ t.sampling.methodResult(m.items.length, m.algorithmVersion) }}
+            @if (m.excluded.length > 0) {
+              {{ t.sampling.excluded(m.excluded) }}
+            }
+          </p>
+          @if (!m.projectable) {
+            <p class="status status-not-checked"><span aria-hidden="true">!</span>{{ t.sampling.notProjectable }}</p>
+          }
+        </li>
+      }
+    </ol>
+
+    <h3 class="subsection-title" id="sample-preview-title">{{ t.sampling.previewTitle }}</h3>
+    <p class="tabular">{{ t.sampling.summary(s.items.length, s.sum, s.populationCount) }}</p>
+    @if (!s.projectable) {
+      <p class="status status-not-checked"><span aria-hidden="true">!</span>{{ t.sampling.sampleNotProjectable }}</p>
+    }
+    <div class="table-wrap preview" tabindex="0" role="region" aria-labelledby="sample-preview-title">
+      <table class="table">
+        <thead>
+          <tr>
+            <th scope="col" class="num">{{ t.sampling.columns.no }}</th>
+            <th scope="col">{{ t.sampling.columns.journalNo }}</th>
+            <th scope="col">{{ t.sampling.columns.account }}</th>
+            <th scope="col">{{ t.sampling.columns.date }}</th>
+            <th scope="col">{{ t.sampling.columns.documentNo }}</th>
+            <th scope="col" class="num">{{ t.sampling.columns.amount }}</th>
+            <th scope="col">{{ t.sampling.columns.reasons }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of s.items; track item.key; let n = $index) {
+            <tr>
+              <td class="num tabular">{{ n + 1 }}</td>
+              <th scope="row" translate="no">{{ item.journalNo }}</th>
+              <td translate="no">{{ item.account }}</td>
+              <td class="tabular">{{ item.bookingDate }}</td>
+              <td translate="no">{{ item.documentNo }}</td>
+              <td class="num tabular">{{ t.money(item.amount) }}</td>
+              <td>{{ t.sampling.reasons(item.reasons, s.methods) }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+}

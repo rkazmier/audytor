@@ -10,6 +10,7 @@ import {
 } from '@audytor/engine';
 import { pl } from '../../i18n/pl';
 import { EngineClient } from '../engine/engine-client';
+import { SampleMethods } from './sample-methods';
 import type { LedgerSummary, RevenueResult } from '../engine/ledger-import';
 
 type ThresholdKey = keyof Thresholds;
@@ -21,6 +22,7 @@ const THRESHOLDS: readonly ThresholdKey[] = ['overallMateriality', 'performanceM
  */
 @Component({
   selector: 'app-revenue-step',
+  imports: [SampleMethods],
   templateUrl: './revenue-step.html',
   styleUrl: './revenue-step.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

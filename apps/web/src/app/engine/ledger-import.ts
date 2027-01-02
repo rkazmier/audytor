@@ -6,12 +6,15 @@
 import {
   addGr,
   buildPopulation,
+  combineSamples,
   controlLedger,
   reconcileStatement,
   importExcel,
   importJpk,
   proposeMapping,
   readWorkbook,
+  type CombineError,
+  type CombinedSample,
   type DatePeriod,
   type ExcelImportError,
   type Gr,
@@ -21,6 +24,9 @@ import {
   type LedgerHeader,
   type MappingProfile,
   type MappingProposal,
+  type SampleMethod,
+  type Population,
+  type PopulationItem,
   type SheetRow,
   type SkippedRow,
   type SourceFile,
@@ -58,6 +64,13 @@ export type LedgerRequest =
       readonly id: number;
       readonly accounts: readonly string[];
       readonly statementAmount: Gr | null;
+    }
+  | {
+      /** Próba z kilku metod dla zbioru z wybranych kont (AC-16, AC-17). */
+      readonly type: 'select-sample';
+      readonly id: number;
+      readonly accounts: readonly string[];
+      readonly methods: readonly SampleMethod[];
     };
 
 /** Konto do wyboru: obroty z ZOiS w pliku albo, gdy pliku bez ZOiS (Excel), policzone z zapisów. */
@@ -88,6 +101,17 @@ export interface RevenueResult {
   readonly reconciliation: StatementReconciliation;
 }
 
+/** Pozycja próby z danymi zapisu do podglądu i wszystkimi powodami wyboru (AC-17). */
+export interface SamplePreviewItem extends Pick<PopulationItem, 'key' | 'journalNo' | 'account' | 'amount' | 'bookingDate' | 'documentNo'> {
+  readonly reasons: CombinedSample['items'][number]['reasons'];
+}
+
+/** Zapis próby (metody z parametrami i wersją algorytmu) z pozycjami do podglądu. */
+export interface SamplePreview extends Omit<CombinedSample, 'items'> {
+  readonly items: readonly SamplePreviewItem[];
+  readonly sum: Gr;
+}
+
 /** Arkusz do kreatora mapowania: pierwsze wiersze i propozycja z nagłówków. */
 export interface SheetPreview {
   readonly name: string;
@@ -106,12 +130,14 @@ export type LedgerResponse =
   | { readonly type: 'workbook-read'; readonly id: number; readonly sheets: readonly SheetPreview[] }
   | { readonly type: 'excel-failed'; readonly id: number; readonly error: ExcelImportError }
   | { readonly type: 'revenue-reconciled'; readonly id: number; readonly revenue: RevenueResult }
+  | { readonly type: 'sample-selected'; readonly id: number; readonly sample: SamplePreview }
+  | { readonly type: 'sample-failed'; readonly id: number; readonly error: CombineError }
   | { readonly type: 'no-ledger'; readonly id: number };
 
 export function isLedgerRequest(data: unknown): data is LedgerRequest {
   if (typeof data !== 'object' || data === null) return false;
   const type = (data as { type?: unknown }).type;
-  return type === 'import-ledger' || type === 'read-workbook' || type === 'import-excel' || type === 'abort-import' || type === 'reconcile-revenue';
+  return type === 'import-ledger' || type === 'read-workbook' || type === 'import-excel' || type === 'abort-import' || type === 'reconcile-revenue' || type === 'select-sample';
 }
 
 /** Zwraca obsługę komunikatów `LedgerRequest`; odpowiedzi trafiają do `post`. */
@@ -126,6 +152,10 @@ export function createLedgerImportHandler(post: (message: LedgerResponse) => voi
       const reconciliation = reconcileStatement(population, request.statementAmount);
       const revenue = { itemCount: population.items.length, entryCount: population.entryCount, sum: population.sum, reconciliation };
       return post({ type: 'revenue-reconciled', id: request.id, revenue });
+    }
+    if (request.type === 'select-sample') {
+      if (entries === null) return post({ type: 'no-ledger', id: request.id });
+      return post(sampleResponse(request, buildPopulation(entries, request.accounts)));
     }
     if (request.type === 'abort-import') {
       const signal = running.get(request.id);
@@ -174,6 +204,19 @@ export function createLedgerImportHandler(post: (message: LedgerResponse) => voi
       });
     });
   };
+}
+
+/** Odpowiedź na `select-sample` dla zbioru; eksport dla atrapy Workera w testach komponentu. */
+export function sampleResponse(request: Extract<LedgerRequest, { type: 'select-sample' }>, population: Population): LedgerResponse {
+  const combined = combineSamples(population, request.methods);
+  if (!combined.ok) return { type: 'sample-failed', id: request.id, error: combined.error };
+  const byKey = new Map(population.items.map((item) => [item.key, item]));
+  const items = combined.value.items.map(({ key, reasons }) => {
+    const { journalNo, account, amount, bookingDate, documentNo } = byKey.get(key)!;
+    return { key, journalNo, account, amount, bookingDate, documentNo, reasons };
+  });
+  const sample = { ...combined.value, items, sum: addGr(...items.map((item) => item.amount)) };
+  return { type: 'sample-selected', id: request.id, sample };
 }
 
 function previewWorkbook(id: number, bytes: Uint8Array): LedgerResponse {

@@ -165,4 +165,7 @@
   }
 </div>
 
-<p class="hint next">{{ t.revenue.samplingLater }}</p>
+<!-- Próba dotyczy zbioru z bieżącego wyboru kont; w trakcie liczenia i po błędzie Workera jej nie ma. -->
+@if (revenue() && !pending() && !failure()) {
+  <app-sample-methods [accounts]="selected()" />
+}
