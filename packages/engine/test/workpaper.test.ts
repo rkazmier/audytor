@@ -145,10 +145,10 @@ describe('workpaper export (SPEC-001)', () => {
     expect(exported['Test']!['AA4']!.v).toBe('Zamknięcie');
   });
 
-  it('AC-32: formulas O–T in every row and all formulas in "Zniekształcenia" are the same as in the template', () => {
+  it('AC-32: formulas O–R in every row and all formulas in "Zniekształcenia" are the same as in the template', () => {
     for (const sheet of ['Test', 'Zniekształcenia']) {
-      const formulas = Object.entries(template[sheet]!).filter(([ref, cell]) => cell.f !== undefined && !/^[WX]/.test(ref));
-      expect(formulas.length).toBeGreaterThan(sheet === 'Test' ? 250 : 10);
+      const formulas = Object.entries(template[sheet]!).filter(([ref, cell]) => cell.f !== undefined && !/^[TWX]\d/.test(ref));
+      expect(formulas.length).toBeGreaterThan(sheet === 'Test' ? 200 : 10);
       for (const [ref, cell] of formulas) expect([sheet, ref, exported[sheet]![ref]?.f]).toEqual([sheet, ref, cell.f]);
     }
   });
@@ -167,6 +167,28 @@ describe('workpaper export (SPEC-001)', () => {
       const effect = NO_EVIDENCE.includes(item.id) ? null : item.effectGr;
       expect([item.id, num(exported['Test']![`W${ours}`])]).toEqual([item.id, effect]);
     }
+  });
+
+  it('AC-32: T is the status proposed by the engine, not a formula (answer B in #49)', () => {
+    const label = { match: 'Zgodna', difference: 'Różnica', missing: 'Brak dokumentu', unreadable: 'Nieczytelna' } as const;
+    for (const item of items) {
+      const cell = exported['Test']![`T${rowOf(exported, item.journalNo)}`]!;
+      expect([item.journalNo, cell.f, cell.v]).toEqual([item.journalNo, undefined, label[item.proposedStatus]]);
+    }
+    expect(exported['Test']!['T55']).toEqual({});
+    expect(exported['Zniekształcenia']!['B6']!.f).toBe('COUNTIF(Test!$T$5:$T$55,"Zgodna")');
+  });
+
+  it('AC-32: a readable invoice with an amount but no dates stays "Nieczytelna", so X keeps the full amount until closure', () => {
+    const base = items.find((item) => item.proposedStatus === 'match')!;
+    const undated: WorkpaperItem = { ...base, proposedStatus: 'unreadable', document: { ...base.document!, saleDate: null, issueDate: null } };
+    const approved: Decision = { ...cases.map(decision)[0]!, journalNo: base.journalNo, kind: 'approved', misstatement: toGr(0), closure: null };
+    const out = exportWorkpaper({ ...INPUT, items: [undated], decisions: [approved] });
+    if (!out.ok) throw new Error(JSON.stringify(out.error));
+    const sheet = load(out.value.bytes)['Test']!;
+    expect([sheet['K5'], sheet['L5'], sheet['N5']!.v !== undefined]).toEqual([{}, {}, true]);
+    expect(sheet['T5']).toEqual({ v: 'Nieczytelna' });
+    expect(sheet['X5']!.f).toContain('T5="Nieczytelna"),AA5=""),H5,0)');
   });
 
   it('AC-32: the engagement sheet carries the engagement and thresholds; source files are listed with SHA-256', () => {

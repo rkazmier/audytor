@@ -2,6 +2,7 @@
  * Eksport arkusza roboczego przychodów (SPEC-001, AC-32). Zakładki, kolumny i formuły jak
  * `Arkusz_roboczy_przychody_propozycja.xlsx`, z odstępstwami zatwierdzonymi przez biegłego (#13, odpowiedź 1A, 2A):
  * - `W` (wpływ na przychody) to kwota z decyzji biegłego, a nie formuła (AC-23);
+ * - `T` (propozycja statusu) to wartość `proposedStatus` z silnika, a nie formuła (#49, odpowiedź B);
  * - `X` (kwota niewyjaśniona) liczy się według AC-29 i AC-66, z nową kolumną `AA` „Zamknięcie”;
  * - dwie nowe zakładki: „Pliki źródłowe” (SHA-256) i „Próba” (metody, parametry, powód wyboru każdej pozycji).
  * Sumy w Excelu są takie same jak w `summarizeMisstatements`.
@@ -71,16 +72,20 @@ const EXCEPTION: Record<ExceptionKind, string> = {
   amount: 'Kwota', 'other-month': 'Inny miesiąc', 'other-year': 'Inny rok', counterparty: 'Kontrahent', 'duplicate-entry': 'Zapis podwójny',
   'ksef-number': 'Numer KSeF', 'document-number': 'Numer dokumentu', 'missing-document': 'Brak dokumentu', unreadable: 'Nieczytelny', 'missing-entry': 'Inny',
 };
+const STATUS: Record<ProposedStatus, string> = { match: 'Zgodna', difference: 'Różnica', missing: 'Brak dokumentu', unreadable: 'Nieczytelna' };
 const DECISION: Record<Decision['kind'], string> = { approved: 'Zatwierdzona', 'to-clarify': 'Do wyjaśnienia', rejected: 'Odrzucona' };
 const FILE_KIND: Record<SourceFileKind, string> = { 'jpk-kr': 'JPK_KR', 'jpk-kr-pd': 'JPK_KR_PD', excel: 'Excel', pdf: 'PDF', 'ksef-xml': 'XML z KSeF' };
 
-/** Formuły wiersza zakładki „Test”; `#` to numer wiersza. `O`–`T` jak we wzorze, `X` według AC-29 i AC-66. */
+/**
+ * Formuły wiersza zakładki „Test”; `#` to numer wiersza. `O`–`R` jak we wzorze, `X` według AC-29 i AC-66.
+ * `T` nie ma formuły: to status silnika (`STATUS`), więc sumy zawsze są takie same jak w `summarizeMisstatements`.
+ * Formuła ze wzoru dałaby „Różnica” dla faktury czytelnej, z kwotą, ale bez dat, a silnik daje „Nieczytelna”.
+ */
 export const TEST_FORMULAS: Readonly<Record<string, string>> = {
   O: 'IF(OR(H#="",N#=""),0,ROUND(H#-N#,2))',
   P: 'IF(OR(F#="",AND(K#="",L#="")),"",IF(AND(MONTH(F#)=MONTH(IF(K#<>"",K#,L#)),YEAR(F#)=YEAR(IF(K#<>"",K#,L#))),"tak","nie"))',
   Q: 'IF(OR(F#="",AND(K#="",L#="")),"",IF(YEAR(F#)=YEAR(IF(K#<>"",K#,L#)),"tak","nie"))',
   R: 'IF(OR(G#="",M#=""),"",IF(TRIM(G#)=TRIM(M#),"tak","nie"))',
-  T: 'IF(H#="","",IF(I#="","Brak dokumentu",IF(N#="","Nieczytelna",IF(OR(O#<>0,P#="nie",R#="nie",S#<>""),"Różnica","Zgodna"))))',
   X: 'IF(OR(H#="",V#=""),0,IF(V#<>"Zatwierdzona",H#,IF(AND(OR(T#="Brak dokumentu",T#="Nieczytelna"),AA#=""),H#,0)))',
 };
 const FIRST_ROW = 5;
@@ -181,7 +186,7 @@ function testSheet({ items, decisions }: WorkpaperInput, results: readonly ItemR
       f('Q'),
       f('R'),
       text([...new Set(item?.exceptionKinds.map((kind) => EXCEPTION[kind]))].join('; ')),
-      f('T'),
+      text(item === undefined ? '' : STATUS[item.proposedStatus], S.computedText),
       text(decision?.comment),
       text(decision === undefined ? '' : DECISION[decision.kind]),
       amount(misstatement),
