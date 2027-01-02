@@ -1,4 +1,6 @@
 import { controlLedger, type ControlInput } from '../control/ledger-control';
+import { reconcileStatement } from '../control/statement-reconciliation';
+import { toGr } from '../core/money';
 import { err, ok } from '../core/result';
 import type { JournalEntry } from '../core/types';
 import { importExcel } from '../import-excel/import-excel';
@@ -418,6 +420,59 @@ const revenueSampleTool: Tool = {
   },
 };
 
+const statementReconciliationTool: Tool = {
+  name: 'statement-reconciliation',
+  version: '1.0.0',
+  description:
+    'Zgodność zbioru ze sprawozdaniem: suma każdego wybranego konta przychodów, suma razem i różnica do kwoty ze sprawozdania wpisanej przez biegłego.',
+  inputs: [
+    {
+      kind: 'data',
+      description: 'Księgi (wynik importu)',
+      schema: { type: 'object', required: ['entries'], properties: { entries: { type: 'array' } } },
+    },
+  ],
+  parameters: {
+    type: 'object',
+    required: ['accounts', 'statementAmountGr'],
+    additionalProperties: false,
+    properties: {
+      accounts: { type: 'array', minItems: 1, items: { type: 'string', minLength: 1 } },
+      statementAmountGr: {
+        type: ['integer', 'null'],
+        description: 'Kwota przychodów ze sprawozdania w groszach; null, gdy biegły jej nie wpisał',
+      },
+    },
+  },
+  result: {
+    type: 'object',
+    required: ['statementAmount', 'accounts', 'accountsSum', 'difference', 'result'],
+    properties: {
+      statementAmount: { type: ['integer', 'null'] },
+      accounts: {
+        type: 'array',
+        items: {
+          type: 'object',
+          required: ['account', 'itemCount', 'sum'],
+          properties: { account: { type: 'string' }, itemCount: { type: 'integer', minimum: 0 }, sum: { type: 'integer' } },
+        },
+      },
+      accountsSum: { type: 'integer' },
+      difference: { type: ['integer', 'null'] },
+      result: { enum: ['passed', 'failed', 'not-checked'] },
+    },
+  },
+  run: (parameters, inputs) => {
+    const { accounts, statementAmountGr } = parameters as { accounts: string[]; statementAmountGr: number | null };
+    if (statementAmountGr !== null && !Number.isSafeInteger(statementAmountGr)) {
+      return Promise.resolve(err({ code: 'invalid-parameter', field: 'statementAmountGr' }));
+    }
+    const { entries } = (inputs[0] as { readonly value: { readonly entries: JournalEntry[] } }).value;
+    const amount = statementAmountGr === null ? null : toGr(statementAmountGr);
+    return Promise.resolve(ok(reconcileStatement(buildPopulation(entries, accounts), amount)));
+  },
+};
+
 /** Rejestr z narzędziami silnika (AC-36). Następne moduły dopisują tu swoje narzędzia. */
 export function createEngineRegistry(): ToolRegistry {
   const registry = new ToolRegistry();
@@ -426,6 +481,7 @@ export function createEngineRegistry(): ToolRegistry {
   registry.register(excelTool);
   registry.register(ledgerControlTool);
   registry.register(revenueSampleTool);
+  registry.register(statementReconciliationTool);
   registry.register(pdfTextTool);
   registry.register(invoiceFieldsTool);
   registry.register(ksefXmlTool);
