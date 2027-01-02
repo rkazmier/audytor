@@ -4,11 +4,11 @@ import { capture } from './capture';
 
 const ledgers = 'test-data/1_Ksiegi/';
 
-async function openLedgerStep(page: Page): Promise<void> {
+async function openLedgerStep(page: Page, start = '2026-01-01', end = '2026-12-31'): Promise<void> {
   await page.goto('/');
   await page.getByLabel('Nazwa jednostki').fill('Przykład sp. z o.o.');
-  await page.getByLabel('Okres od').fill('2026-01-01');
-  await page.getByLabel('Okres do').fill('2026-12-31');
+  await page.getByLabel('Okres od').fill(start);
+  await page.getByLabel('Okres do').fill(end);
   await page.getByLabel('Wersja KSB').fill('KSB 2024');
   await page.getByLabel('Biegły rewident wykonujący test').fill('Anna Przykładowa');
   await page.getByRole('button', { name: 'Dalej: księgi' }).click();
@@ -83,6 +83,28 @@ test('księgi: niekompletne, problemy i decyzja biegłego (AC-10)', async ({ pag
   await capture(page, 'ksiegi-decyzja');
 });
 
+test('księgi: okres pliku inny niż okres zlecenia i zmiana okresu (AC-73, AC-75)', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2027-01-02T10:00:00'));
+  await openLedgerStep(page, '2025-01-01', '2025-12-31');
+  await choose(page, ledgers + 'JPK_KR_2026.xml');
+  const row = page.getByRole('row', { name: /Okres pliku zgodny z okresem zlecenia/ });
+  await expect(row).toContainText('Błąd');
+  await expect(row).toContainText('Okres zlecenia: 2025-01-01 – 2025-12-31.');
+  await expect(row).toContainText('Okres w pliku: 2026-01-01 – 2026-12-31.');
+  await capture(page, 'ksiegi-okres-niezgodny');
+  await page.getByLabel('Uzasadnienie dalszej pracy').fill('Zlecenie wpisane omyłkowo na 2025 r.');
+  await page.getByRole('button', { name: 'Zatwierdź decyzję' }).click();
+
+  await page.getByRole('button', { name: '1. Zlecenie' }).click();
+  await page.getByLabel('Okres od').fill('2026-01-01');
+  await page.getByLabel('Okres do').fill('2026-12-31');
+  await page.getByRole('button', { name: 'Dalej: księgi' }).click();
+  await expect(page.getByText('Wszystkie kontrole zaliczone.')).toBeVisible();
+  await expect(page.getByText(/kontrola została wykonana ponownie/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Historia kontroli (1)' })).toBeVisible();
+  await capture(page, 'ksiegi-okres-zmieniony');
+});
+
 test('księgi z Excela: kreator z propozycją i wynik kontroli (AC-6)', async ({ page }) => {
   await openLedgerStep(page);
   await choose(page, ledgers + 'Ksiegi_2026.xlsx');
@@ -92,6 +114,7 @@ test('księgi z Excela: kreator z propozycją i wynik kontroli (AC-6)', async ({
   await page.getByRole('button', { name: 'Wczytaj księgi według mapowania' }).click();
   await expect(page.getByText('226 zapisów, 585 wierszy')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Pominięte wiersze arkusza (1)' })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Okres pliku zgodny z okresem zlecenia/ })).toContainText('Format nie podaje okresu.');
   await capture(page, 'ksiegi-excel-gotowe');
 });
 

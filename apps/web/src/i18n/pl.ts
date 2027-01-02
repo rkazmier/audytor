@@ -1,6 +1,7 @@
 /** Teksty interfejsu. Zasady pisania: DESIGN.md, sekcja „Teksty”. */
 import type {
   ControlFinding,
+  DatePeriod,
   ExcelField,
   ExcelImportError,
   JpkImportError,
@@ -28,6 +29,8 @@ export function formatGr(gr: number): string {
 
 const amounts = (f: ControlFinding, left: string, right: string): string =>
   `${left}: ${formatGr(f.expected ?? 0)}, ${right}: ${formatGr(f.actual ?? 0)}, różnica ${formatGr(f.differenceGr ?? 0)}.`;
+
+const range = (p: DatePeriod): string => `${p.start} – ${p.end}`;
 
 /** Pola zapisu w mapowaniu kolumn Excela. */
 const fields = {
@@ -106,10 +109,10 @@ export const pl = {
     file: 'Plik',
     sha256: 'SHA-256',
     period: 'Okres w pliku',
-    periodExcel: 'Okres kontroli dat',
+    engagementPeriod: 'Okres zlecenia',
+    noFilePeriod: 'Arkusz nie podaje okresu. Daty księgowania porównujemy z okresem zlecenia.',
     content: 'Zawartość',
     counts: (entries: number, lines: number) => `${entries} zapisów, ${lines} wierszy`,
-    excelPeriod: (start: string, end: string) => `${start} – ${end} (okres badania ze zlecenia; arkusz nie podaje okresu)`,
     excelError: (name: string, e: ExcelImportError): string => {
       const file = `Plik „${name}”`;
       switch (e.code) {
@@ -189,12 +192,14 @@ export const pl = {
       'duplicate-numbers': 'Powtórzone numery zapisów',
       'number-gaps': 'Luki w numeracji zapisów',
       'booking-period': 'Daty księgowania w okresie',
+      'file-period': 'Okres pliku zgodny z okresem zlecenia',
     } satisfies Record<LedgerCheckId, string>,
     notChecked: {
       'not-in-format': 'Plik nie podaje wartości kontrolnej.',
       'missing-entry-amounts': 'Plik nie podaje kwot operacji wszystkich zapisów.',
       'no-account-balances': 'Plik nie ma obrotów kont (ZOiS).',
       'unknown-numbering': 'Numery zapisów nie mają postaci „liczba/seria”.',
+      'no-file-period': 'Format nie podaje okresu.',
     } satisfies Record<NotCheckedReason, string>,
     finding: (f: ControlFinding): string => {
       switch (f.code) {
@@ -222,6 +227,14 @@ export const pl = {
             : `Brakuje ${Number(f.actual) - Number(f.expected) + 1} kolejnych zapisów, od ${f.journalNo}.`;
         case 'booking-outside-period':
           return `Zapis ${f.journalNo} ma datę księgowania poza okresem.`;
+        case 'period-mismatch': {
+          if (!f.period) return 'Okres w pliku różni się od okresu zlecenia.';
+          const { engagement, file, differing } = f.period;
+          const dates =
+            differing.length === 2 ? 'Różnią się obie daty' : `Różni się data ${differing[0] === 'start' ? 'początku' : 'końca'}`;
+          // Każde zdanie w osobnym wierszu (`.findings` ma `white-space: pre-line`): daty nie łamią się na łączniku.
+          return `Okres zlecenia: ${range(engagement)}.\nOkres w pliku: ${range(file)}.\n${dates}.`;
+        }
       }
     },
     decisionTitle: 'Decyzja biegłego',
@@ -231,5 +244,11 @@ export const pl = {
     save: 'Zatwierdź decyzję',
     saved: (by: string, at: string) => `Decyzja zatwierdzona: ${by}, ${at}.`,
     nextLater: 'Krok „Przychody i próba” pojawi się w kolejnej wersji.',
+    rechecked:
+      'Okres zlecenia się zmienił, więc kontrola została wykonana ponownie. Poprzedni wynik i decyzja są nieważne i zostały w historii.',
+    historyTitle: (n: number) => `Historia kontroli (${n})`,
+    historyEntry: (file: string, period: DatePeriod, result: string) =>
+      `${file}, okres zlecenia ${range(period)}: ${result}. Unieważniony zmianą okresu zlecenia.`,
+    historyNoDecision: 'Bez decyzji biegłego.',
   },
 } as const;

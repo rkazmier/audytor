@@ -96,10 +96,14 @@ describe('run log (SPEC-002)', () => {
     });
     expect(validate(createEngineRegistry().get('import-jpk-kr-pd')!.result, value)).toBeNull();
 
-    const control = await run(log, 'ledger-control', { inputs: [{ kind: 'data', name: 'księgi', value }] });
+    const engagementPeriod = { start: '2026-01-01', end: '2026-12-31' };
+    const control = await run(log, 'ledger-control', {
+      inputs: [{ kind: 'data', name: 'księgi', value }],
+      parameters: { engagementPeriod },
+    });
     expect(control.record.seq).toBe(2);
     expect(control.record.inputs[0]?.sha256).toBe(record.resultSha256);
-    expect(control.record.outcome).toBe('success');
+    expect(control.record).toMatchObject({ outcome: 'success', toolVersion: '1.1.0', parameters: { engagementPeriod } });
     expect(validate(createEngineRegistry().get('ledger-control')!.result, control.value)).toBeNull();
 
     const parameters = {
@@ -167,9 +171,21 @@ describe('run log (SPEC-002)', () => {
     expect(extra.record.error).toMatchObject({ code: 'invalid-parameters', field: 'strict' });
     const missing = await run(log, 'import-excel', { inputs: [pd] });
     expect(missing.record.error).toMatchObject({ code: 'invalid-parameters', field: 'profile' });
-    const noLedger = await run(log, 'ledger-control', { inputs: [{ kind: 'data', name: 'x', value: { entries: [] } }] });
+    const parameters = { engagementPeriod: { start: '2026-01-01', end: '2026-12-31' } };
+    const noLedger = await run(log, 'ledger-control', { inputs: [{ kind: 'data', name: 'x', value: { entries: [] } }], parameters });
     expect(noLedger.record.error).toMatchObject({ code: 'invalid-inputs', field: 'inputs[0].header' });
-    expect(log.records.map((record) => record.outcome)).toEqual(['error', 'error', 'error', 'error']);
+    const noPeriod = await run(log, 'ledger-control', { inputs: [{ kind: 'data', name: 'x', value: { entries: [] } }] });
+    expect(noPeriod.record.error).toMatchObject({ code: 'invalid-parameters', field: 'engagementPeriod' });
+    const ledger = { header: null, source: { name: 'x', sha256: '0'.repeat(64) }, entries: [], unassignedLines: [] };
+    const badDate = await run(log, 'ledger-control', {
+      inputs: [{ kind: 'data', name: 'x', value: { ...ledger, lineRecords: 0, accounts: null, control: null } }],
+      parameters: { engagementPeriod: { start: '2026-01-01', end: '31.12.2026' } },
+    });
+    expect(badDate.record.error).toMatchObject({
+      code: 'tool-error',
+      error: { code: 'invalid-parameter', field: 'engagementPeriod.end' },
+    });
+    expect(log.records.map((record) => record.outcome)).toEqual(['error', 'error', 'error', 'error', 'error', 'error']);
   });
 
   it('AC-40: records cannot be changed or removed; a rerun appends; JSON round trip is lossless', async () => {

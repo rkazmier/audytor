@@ -29,8 +29,11 @@ function file(path: string, chunkSize = 65_536): LedgerFile {
 
 type Body = Exclude<LedgerRequest, { type: 'abort-import' }>;
 
+/** Zlecenie na rok ksiąg testowych. */
+const year = { start: '2026-01-01' as IsoDate, end: '2026-12-31' as IsoDate };
+
 function run(ledger: LedgerFile | Body, abortAfterFirstChunk = false): Promise<LedgerResponse[]> {
-  const request = 'type' in ledger ? ledger : ({ type: 'import-ledger', id: 1, file: ledger } as const);
+  const request = 'type' in ledger ? ledger : ({ type: 'import-ledger', id: 1, file: ledger, period: year } as const);
   return new Promise((resolve) => {
     const messages: LedgerResponse[] = [];
     const handle = createLedgerImportHandler((message) => {
@@ -91,8 +94,6 @@ describe('ledger import in the worker', () => {
   });
 });
 
-const period = { start: '2026-01-01' as IsoDate, end: '2026-12-31' as IsoDate };
-
 async function sheets(path: string): Promise<readonly SheetPreview[]> {
   const last = (await run({ type: 'read-workbook', id: 1, file: file(path) })).at(-1);
   if (last?.type !== 'workbook-read') throw new Error(JSON.stringify(last));
@@ -100,7 +101,7 @@ async function sheets(path: string): Promise<readonly SheetPreview[]> {
 }
 
 async function importExcel(path: string, profile: MappingProfile): Promise<LedgerResponse | undefined> {
-  return (await run({ type: 'import-excel', id: 1, file: file(path), profile, period })).at(-1);
+  return (await run({ type: 'import-excel', id: 1, file: file(path), profile, period: year })).at(-1);
 }
 
 /** Konto i opis w kolumnie „Treść” przed i po znaku `|`; wskazuje je użytkownik w kreatorze. */
@@ -119,6 +120,17 @@ async function messyProfile(): Promise<MappingProfile> {
   };
 }
 
+describe('engagement period in the worker', () => {
+  it('AC-73: JPK_KR_2026.xml with an engagement for 2025 fails only the engagement period check', async () => {
+    const period = { start: '2025-01-01' as IsoDate, end: '2025-12-31' as IsoDate };
+    const last = (await run({ type: 'import-ledger', id: 1, file: file('1_Ksiegi/JPK_KR_2026.xml'), period })).at(-1);
+    if (last?.type !== 'ledger-imported') throw new Error(JSON.stringify(last));
+    const { report } = last.ledger;
+    expect(report.result).toBe('failed');
+    expect(report.checks.filter((c) => c.result !== 'passed').map((c) => c.id)).toEqual(['file-period']);
+  });
+});
+
 describe('Excel ledger import in the worker', () => {
   it('AC-6: Ksiegi_2026.xlsx with the proposed columns gives the same entries as JPK_KR_PD', async () => {
     const [sheet] = await sheets('1_Ksiegi/Ksiegi_2026.xlsx');
@@ -130,6 +142,15 @@ describe('Excel ledger import in the worker', () => {
     expect(excel.ledger).toMatchObject({ header: null, entryCount: jpk.ledger.entryCount, lineRecords: jpk.ledger.lineRecords });
     expect(excel.ledger.source).toMatchObject({ name: 'Ksiegi_2026.xlsx', kind: 'excel' });
     expect(excel.ledger.report.checks.find((c) => c.id === 'line-count')).toMatchObject({ result: 'not-checked' });
+  });
+
+  it('AC-74: the workbook gives no file period, so the engagement period check is not checked', async () => {
+    const [sheet] = await sheets('1_Ksiegi/Ksiegi_2026.xlsx');
+    const last = await importExcel('1_Ksiegi/Ksiegi_2026.xlsx', sheet!.proposal!.profile);
+    if (last?.type !== 'ledger-imported') throw new Error(JSON.stringify(last));
+    const checks = last.ledger.report.checks;
+    expect(checks.find((c) => c.id === 'file-period')).toMatchObject({ result: 'not-checked', notCheckedReason: 'no-file-period' });
+    expect(checks.find((c) => c.id === 'booking-period')).toMatchObject({ result: 'passed' });
   });
 
   it('AC-7: the messy revenue sheet gives 127 rows and lists the skipped rows with the reason', async () => {

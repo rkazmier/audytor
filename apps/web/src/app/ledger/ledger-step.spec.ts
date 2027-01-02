@@ -43,6 +43,36 @@ const notChecked: LedgerControlReport = {
   accounts: [],
 };
 
+const periodMismatch: LedgerControlReport = {
+  checks: [
+    passed('booking-period'),
+    {
+      id: 'file-period',
+      result: 'failed',
+      notCheckedReason: null,
+      findings: [
+        {
+          code: 'period-mismatch',
+          journalNo: null,
+          account: null,
+          expected: null,
+          actual: null,
+          differenceGr: null,
+          period: {
+            engagement: { start: '2025-01-01' as IsoDate, end: '2025-12-31' as IsoDate },
+            file: { start: '2026-01-01' as IsoDate, end: '2026-12-31' as IsoDate },
+            differing: ['start', 'end'],
+            evidence: [],
+          },
+        },
+      ],
+    },
+  ],
+  result: 'failed',
+  journalNos: [],
+  accounts: [],
+};
+
 function summary(report: LedgerControlReport): LedgerSummary {
   return {
     source: { name: 'JPK.xml', sha256: 'a'.repeat(64), kind: 'jpk-kr' },
@@ -64,8 +94,10 @@ class FakeWorker extends EventTarget {
     this.sent.push(data);
     if (data.type === 'import-ledger') this.emit({ type: 'import-progress', id: data.id, bytesRead: 512, totalBytes: 2048 });
   }
+  /** Odpowiedź na ostatnie żądanie importu (po zmianie okresu zlecenia import jest powtarzany). */
   finish(response: FinalResponse): void {
-    this.emit({ ...response, id: this.sent[0]!.id } as LedgerResponse);
+    const last = this.sent.filter((m) => m.type !== 'abort-import').at(-1)!;
+    this.emit({ ...response, id: last.id } as LedgerResponse);
   }
   private emit(data: LedgerResponse): void {
     this.dispatchEvent(new MessageEvent('message', { data }));
@@ -92,7 +124,7 @@ async function render() {
     await new Promise((resolve) => setTimeout(resolve));
     await fixture.whenStable();
   };
-  return { page, worker, settle };
+  return { page, worker, settle, fixture };
 }
 
 const button = (page: HTMLElement, text: string) =>
@@ -158,6 +190,73 @@ describe('LedgerStep', () => {
     expect(row.textContent).toContain('Niesprawdzone');
     expect(row.textContent).toContain('Numery zapisów nie mają postaci „liczba/seria”.');
     expect(page.querySelector('textarea')).not.toBeNull();
+  });
+
+  it('AC-73: sends the engagement period, shows both periods and the mismatch as a point', async () => {
+    const { page, worker, settle } = await render();
+    expect(worker.sent[0]).toMatchObject({ type: 'import-ledger', period: { start: '2026-01-01', end: '2026-12-31' } });
+    worker.finish({ type: 'ledger-imported', ledger: summary(periodMismatch) });
+    await settle();
+    const facts = page.querySelector('.facts')?.textContent ?? '';
+    expect(facts).toContain('Okres w pliku');
+    expect(facts).toContain('Okres zlecenia');
+    const row = [...page.querySelectorAll('tbody tr')].find((r) => r.textContent?.includes('Okres pliku zgodny z okresem zlecenia'))!;
+    expect(row.textContent).toContain('Błąd');
+    expect(row.querySelector('li')?.textContent).toBe(
+      'Okres zlecenia: 2025-01-01 – 2025-12-31.\nOkres w pliku: 2026-01-01 – 2026-12-31.\nRóżnią się obie daty.',
+    );
+    expect(page.querySelector('textarea')).not.toBeNull();
+  });
+
+  it('AC-75: a new engagement period reruns the control, voids the decision and keeps both in the history', async () => {
+    const { page, worker, settle, fixture } = await render();
+    worker.finish({ type: 'ledger-imported', ledger: summary(incomplete) });
+    await settle();
+    const justification = page.querySelector('textarea')!;
+    justification.value = 'Różnica wyjaśniona przez jednostkę.';
+    justification.dispatchEvent(new Event('input'));
+    button(page, 'Zatwierdź decyzję').click();
+    await settle();
+
+    fixture.componentRef.setInput('periodStart', '2025-01-01');
+    fixture.componentRef.setInput('periodEnd', '2025-12-31');
+    await settle();
+    expect(worker.sent.at(-1)).toMatchObject({ type: 'import-ledger', period: { start: '2025-01-01', end: '2025-12-31' } });
+    worker.finish({ type: 'ledger-imported', ledger: summary(periodMismatch) });
+    await settle();
+
+    expect(page.textContent).toContain('kontrola została wykonana ponownie');
+    expect(page.querySelector('textarea')).not.toBeNull();
+    const history = page.querySelector('.history')?.textContent ?? '';
+    expect(history).toContain('JPK.xml, okres zlecenia 2026-01-01 – 2026-12-31: Błąd.');
+    expect(history).toContain('Decyzja zatwierdzona: Anna Przykładowa');
+    expect(history).toContain('Różnica wyjaśniona przez jednostkę.');
+
+    fixture.componentRef.setInput('periodStart', '2025-01-01');
+    await settle();
+    expect(worker.sent.filter((m) => m.type === 'import-ledger')).toHaveLength(2);
+  });
+
+  it('AC-75: a period changed while reading reruns the import; the stale result is never ready', async () => {
+    const { page, worker, settle, fixture } = await render();
+    fixture.componentRef.setInput('periodStart', '2025-01-01');
+    fixture.componentRef.setInput('periodEnd', '2025-12-31');
+    await settle();
+    worker.finish({ type: 'ledger-imported', ledger: summary(incomplete) });
+    await settle();
+
+    const imports = worker.sent.filter((m) => m.type === 'import-ledger');
+    expect(imports).toHaveLength(2);
+    expect(imports[1]).toMatchObject({ period: { start: '2025-01-01', end: '2025-12-31' } });
+    expect(page.querySelector('progress')).not.toBeNull();
+    expect(page.textContent).not.toContain('Suma kontrolna');
+
+    button(page, 'Przerwij').click();
+    expect(worker.sent.at(-1)).toEqual({ type: 'abort-import', id: imports[1]!.id });
+    worker.finish({ type: 'import-failed', error: { code: 'aborted' } });
+    await settle();
+    expect(page.textContent).toContain('Wczytywanie przerwane');
+    expect(page.querySelector('.history')).toBeNull();
   });
 
   it('a passed control needs no decision', async () => {

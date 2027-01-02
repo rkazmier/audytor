@@ -3,9 +3,11 @@ import { describe, expect, it } from 'vitest';
 import {
   controlLedger,
   importJpkKr,
+  importJpkKrPd,
   proceedAfterControl,
   toGr,
   type ControlInput,
+  type DatePeriod,
   type IsoDate,
   type JournalEntry,
   type Ledger,
@@ -28,7 +30,17 @@ interface ExpectedIncomplete {
 const expected = JSON.parse(readFileSync(testData('expected/control.json'), 'utf8')) as {
   ok: { passed: boolean };
   incomplete: ExpectedIncomplete;
+  filePeriod: { start: string; end: string };
 };
+/** Zlecenie na rok pliku (AC-73); oczekiwany okres pliku z `control.json`. */
+const YEAR = expected.filePeriod as DatePeriod;
+const period = (start: string, end: string): DatePeriod => ({ start, end }) as DatePeriod;
+
+async function loadPd(name: string): Promise<Ledger> {
+  const result = await importJpkKrPd(createReadStream(testData(`1_Ksiegi/${name}`)), { fileName: name });
+  if (!result.ok) throw new Error(JSON.stringify(result.error));
+  return result.value;
+}
 
 async function load(name: string): Promise<Ledger> {
   const result = await importJpkKr(createReadStream(testData(`1_Ksiegi/${name}`)), { fileName: name });
@@ -50,6 +62,7 @@ const ALL_CHECKS: LedgerCheckId[] = [
   'duplicate-numbers',
   'number-gaps',
   'booking-period',
+  'file-period',
 ];
 
 function entry(journalNo: string, bookingDate: string, debit: number, credit: number): JournalEntry {
@@ -80,6 +93,7 @@ function entry(journalNo: string, bookingDate: string, debit: number, credit: nu
 
 function input(entries: JournalEntry[]): ControlInput {
   return {
+    source: { name: 'test.xml', sha256: 'a'.repeat(64) },
     header: { periodStart: '2026-01-01' as IsoDate, periodEnd: '2026-12-31' as IsoDate },
     entries,
     unassignedLines: [],
@@ -91,7 +105,7 @@ function input(entries: JournalEntry[]): ControlInput {
 
 describe('ledger control', () => {
   it('AC-9: the complete JPK_KR passes every check', async () => {
-    const report = controlLedger(await load('JPK_KR_2026.xml'));
+    const report = controlLedger(await load('JPK_KR_2026.xml'), YEAR);
 
     expect(report.checks.map((c) => c.id)).toEqual(ALL_CHECKS);
     for (const c of report.checks) expect({ id: c.id, result: c.result, findings: c.findings }).toEqual({
@@ -111,6 +125,7 @@ describe('ledger control', () => {
         entry('3/SP/01/2026', '2027-01-02', 70, 60),
         entry('1/WB/01/2026', '2025-12-31', 10, 10),
       ]),
+      YEAR,
     );
 
     expect(check(report, 'ledger-balance')).toMatchObject({ result: 'failed', findings: [{ differenceGr: 10 }] });
@@ -142,7 +157,7 @@ describe('ledger control', () => {
           closingCredit: zero,
         },
       ],
-    });
+    }, YEAR);
 
     expect(check(report, 'account-turnover').findings).toEqual([
       { code: 'turnover-debit', journalNo: null, account: '200-1', expected: 90, actual: 100, differenceGr: -10 },
@@ -151,7 +166,7 @@ describe('ledger control', () => {
   });
 
   it('AC-10: JPK_KR_2026_niekompletny.xml has 584 lines instead of 585 and points to 1/SP/07/2026 and 730-1', async () => {
-    const report = controlLedger(await load('JPK_KR_2026_niekompletny.xml'));
+    const report = controlLedger(await load('JPK_KR_2026_niekompletny.xml'), YEAR);
     const exp = expected.incomplete;
 
     expect(report.result === 'passed').toBe(exp.passed);
@@ -174,7 +189,7 @@ describe('ledger control', () => {
   });
 
   it('AC-10: further work needs the auditor decision with a justification', async () => {
-    const report = controlLedger(await load('JPK_KR_2026_niekompletny.xml'));
+    const report = controlLedger(await load('JPK_KR_2026_niekompletny.xml'), YEAR);
     const override = { by: 'Biegły', at: '2026-12-28T10:00', justification: 'Brakujący wiersz potwierdzony z klientem.' };
 
     expect(proceedAfterControl(report, null)).toEqual({ ok: false, error: 'decision-required' });
@@ -186,7 +201,7 @@ describe('ledger control', () => {
   });
 
   it('AC-11: a check the format cannot support is "not-checked", never "passed"', () => {
-    const report = controlLedger(input([entry('A', '2026-01-02', 100, 100)]));
+    const report = controlLedger(input([entry('A', '2026-01-02', 100, 100)]), YEAR);
     const reasons = Object.fromEntries(
       report.checks.filter((c) => c.result === 'not-checked').map((c) => [c.id, c.notCheckedReason]),
     );
@@ -205,7 +220,7 @@ describe('ledger control', () => {
   });
 
   it('AC-11: further work after a "not-checked" control needs the auditor decision with a justification', () => {
-    const report = controlLedger(input([entry('A', '2026-01-02', 100, 100)]));
+    const report = controlLedger(input([entry('A', '2026-01-02', 100, 100)]), YEAR);
     const override = { by: 'Biegły', at: '2026-12-28T10:00', justification: 'Księgi z Excela bez sum kontrolnych.' };
 
     expect(proceedAfterControl(report, null)).toEqual({ ok: false, error: 'decision-required' });
@@ -219,6 +234,7 @@ describe('ledger control', () => {
   it('AC-9: reports a gap before a huge entry number as one range', () => {
     const report = controlLedger(
       input([entry('1/SP/01/2026', '2026-01-02', 10, 10), entry('999999999/SP/01/2026', '2026-01-03', 10, 10)]),
+      YEAR,
     );
 
     expect(check(report, 'number-gaps').findings).toEqual([
@@ -227,7 +243,7 @@ describe('ledger control', () => {
   });
 
   it.each(['01/SP/01/2026', '0/SP/01/2026'])('AC-11: number %s is "not-checked", not hidden in the series', (no) => {
-    const report = controlLedger(input([entry('1/SP/01/2026', '2026-01-02', 10, 10), entry(no, '2026-01-03', 10, 10)]));
+    const report = controlLedger(input([entry('1/SP/01/2026', '2026-01-02', 10, 10), entry(no, '2026-01-03', 10, 10)]), YEAR);
 
     expect(check(report, 'number-gaps')).toMatchObject({ result: 'not-checked', notCheckedReason: 'unknown-numbering' });
   });
@@ -235,7 +251,7 @@ describe('ledger control', () => {
   it('AC-9: lines without an entry header fail entry balance and count in sums and turnover', () => {
     const base = input([entry('1/SP/01/2026', '2026-01-02', 100, 100)]);
     const line = { account: '700-1', debit: toGr(0), credit: toGr(5), currency: null, foreignAmount: null };
-    const report = controlLedger({ ...base, unassignedLines: [{ journalNo: '9/SP/01/2026', line }] });
+    const report = controlLedger({ ...base, unassignedLines: [{ journalNo: '9/SP/01/2026', line }] }, YEAR);
 
     expect(check(report, 'entry-balance').findings).toEqual([
       { code: 'unassigned-line', journalNo: '9/SP/01/2026', account: '700-1', expected: null, actual: null, differenceGr: null },
@@ -249,7 +265,7 @@ describe('ledger control', () => {
     const report = controlLedger({
       ...input(entries.map((e) => ({ ...e, amount: toGr(100) }))),
       control: { journalCount: 3, journalAmountSum: toGr(250), lineCount: 4, debitSum: toGr(170), creditSum: toGr(170) },
-    });
+    }, YEAR);
 
     expect(check(report, 'line-count').result).toBe('passed');
     expect(check(report, 'debit-sum').result).toBe('passed');
@@ -259,5 +275,92 @@ describe('ledger control', () => {
       { code: 'sum-mismatch', journalNo: null, account: null, expected: 170, actual: 160, differenceGr: 10 },
       { code: 'unbalanced', journalNo: '2/SP/01/2026', account: null, expected: 70, actual: 60, differenceGr: 10 },
     ]);
+  });
+
+  it.each(['JPK_KR_2026.xml', 'JPK_KR_PD_2026.xml', 'JPK_KR_2026_niekompletny.xml'])(
+    'AC-73: %s passes the engagement period check for the engagement of the file year',
+    async (name) => {
+      const ledger = name.startsWith('JPK_KR_PD') ? await loadPd(name) : await load(name);
+      const report = controlLedger(ledger, YEAR);
+
+      expect({
+        start: ledger.header.periodStart,
+        end: ledger.header.periodEnd,
+      }).toEqual(expected.filePeriod);
+      expect(check(report, 'file-period')).toEqual({
+        id: 'file-period',
+        result: 'passed',
+        notCheckedReason: null,
+        findings: [],
+      });
+    },
+  );
+
+  it.each([
+    ['another year', period('2025-01-01', '2025-12-31'), ['start', 'end']],
+    ['part of the file year', period('2026-01-01', '2026-06-30'), ['end']],
+  ])(
+    'AC-73: an engagement for %s fails with both periods and evidence from the file header',
+    async (_, engagement, differing) => {
+      const ledger = await load('JPK_KR_2026.xml');
+      const report = controlLedger(ledger, engagement);
+
+      expect(report.result).toBe('failed');
+      expect(check(report, 'booking-period').result).toBe('passed');
+      const field = (name: string) => ({
+        kind: 'document-field',
+        file: { name: 'JPK_KR_2026.xml', sha256: ledger.source.sha256 },
+        field: name,
+        location: { kind: 'xml', path: `Naglowek/${name}` },
+      });
+      expect(check(report, 'file-period')).toEqual({
+        id: 'file-period',
+        result: 'failed',
+        notCheckedReason: null,
+        findings: [
+          {
+            code: 'period-mismatch',
+            journalNo: null,
+            account: null,
+            expected: null,
+            actual: null,
+            differenceGr: null,
+            period: {
+              engagement,
+              file: expected.filePeriod,
+              differing,
+              evidence: [field('DataOd'), field('DataDo')],
+            },
+          },
+        ],
+      });
+      expect(proceedAfterControl(report, null)).toEqual({
+        ok: false,
+        error: 'decision-required',
+      });
+    },
+  );
+
+  it('AC-74: without a file period the check is not checked and booking dates use the engagement period', () => {
+    const report = controlLedger(
+      {
+        ...input([entry('1/SP/01/2026', '2026-01-02', 10, 10), entry('2/SP/01/2026', '2026-07-01', 10, 10)]),
+        header: null,
+      },
+      period('2026-01-01', '2026-06-30'),
+    );
+
+    expect(check(report, 'file-period')).toMatchObject({
+      result: 'not-checked',
+      notCheckedReason: 'no-file-period',
+    });
+    expect(check(report, 'booking-period').findings.map((f) => f.journalNo)).toEqual(['2/SP/01/2026']);
+  });
+
+  it('AC-75: the same ledger with another engagement period gives a new result', async () => {
+    const ledger = await load('JPK_KR_2026.xml');
+    expect(controlLedger(ledger, YEAR).result).toBe('passed');
+    expect(controlLedger(ledger, period('2025-01-01', '2025-12-31')).result).toBe('failed');
+    expect(controlLedger(ledger, YEAR)).toEqual(controlLedger(ledger, YEAR));
   });
 });
