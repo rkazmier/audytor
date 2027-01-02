@@ -2,12 +2,13 @@ import { controlLedger, type ControlInput } from '../control/ledger-control';
 import { reconcileStatement } from '../control/statement-reconciliation';
 import { toGr } from '../core/money';
 import { err, ok } from '../core/result';
-import type { JournalEntry } from '../core/types';
+import type { JournalEntry, SourceFile } from '../core/types';
 import { importExcel } from '../import-excel/import-excel';
 import { EXCEL_FIELDS, type MappingProfile } from '../import-excel/mapping';
 import { importJpkKr, importJpkKrPd } from '../import-jpk/jpk-kr';
 import { KSEF_XML_VERSION, readKsefInvoice, type KsefInvoiceDocument } from '../ksef/ksef-xml';
-import { LINK_DOCUMENTS_VERSION, linkDocuments } from '../ksef/link-documents';
+import { LINK_DOCUMENTS_VERSION, linkDocuments, type InvoiceRecord } from '../ksef/link-documents';
+import { MATCHING_VERSION, matchDocuments, type ManualAssignment } from '../matching/match-documents';
 import { combineSamples } from '../sampling/combine';
 import { INVOICE_FIELDS, INVOICE_FIELDS_VERSION, ruleFieldExtractor, type InvoiceDocument } from '../pdf/invoice-fields';
 import { PDF_TEXT_VERSION, readPdfText, type PdfText } from '../pdf/pdf-text';
@@ -292,6 +293,80 @@ const linkDocumentsTool: Tool = {
   },
 };
 
+const DOCUMENT_REF: JsonSchema = {
+  type: 'object',
+  required: ['documentSha256', 'fileName', 'number'],
+  properties: { documentSha256: { type: 'string', minLength: 64 }, fileName: { type: 'string' }, number: { type: ['string', 'null'] } },
+};
+
+const matchDocumentsTool: Tool = {
+  name: 'match-documents',
+  version: MATCHING_VERSION,
+  description:
+    'Dopasowuje zapisy przychodów do faktur: ręczne przypisanie, numer KSeF, potem klucz numeru dokumentu. Kwota, data i kontrahent rozstrzygają tylko niejednoznaczność, poza tym dają podpowiedź. Pokazuje faktury bez zapisu, nieprzypisane skany, inny zapis numeru i zapis podwójny.',
+  inputs: [
+    {
+      kind: 'data',
+      description: 'Księgi (wynik importu)',
+      schema: { type: 'object', required: ['source', 'entries'], properties: { entries: { type: 'array' } } },
+    },
+    {
+      kind: 'data',
+      description: 'Faktury (wynik narzędzia link-documents)',
+      schema: { type: 'object', required: ['records'], properties: { records: DOCUMENT_LIST } },
+    },
+  ],
+  parameters: {
+    type: 'object',
+    required: ['accounts', 'manualAssignments'],
+    additionalProperties: false,
+    properties: {
+      accounts: { type: 'array', minItems: 1, items: { type: 'string', minLength: 1 } },
+      manualAssignments: {
+        type: 'array',
+        description: 'Ręczne przypisania biegłego; cofnięcie = uruchomienie bez przypisania',
+        items: {
+          type: 'object',
+          required: ['journalNo', 'documentSha256'],
+          additionalProperties: false,
+          properties: { journalNo: { type: 'string', minLength: 1 }, documentSha256: { type: 'string', minLength: 64 } },
+        },
+      },
+    },
+  },
+  result: {
+    type: 'object',
+    required: ['matches', 'documentsWithoutEntry', 'unassignedScans', 'findings'],
+    properties: {
+      matches: {
+        type: 'array',
+        items: {
+          type: 'object',
+          required: ['journalNo', 'documentNo', 'revenueAmount', 'document', 'rule', 'resolvedBy', 'ambiguous', 'hints', 'sameNumber', 'duplicateOf'],
+          properties: {
+            revenueAmount: { type: 'integer' },
+            document: { type: ['object', 'null'] },
+            ambiguous: { type: 'array', items: DOCUMENT_REF },
+            hints: { type: 'array', items: DOCUMENT_REF },
+          },
+        },
+      },
+      documentsWithoutEntry: { type: 'array', items: DOCUMENT_REF },
+      unassignedScans: { type: 'array', items: DOCUMENT_REF },
+      findings: { type: 'array', items: { type: 'object', required: ['id', 'exceptionKind', 'evidence', 'proposedBy'] } },
+    },
+  },
+  run: (parameters, inputs) => {
+    const { accounts, manualAssignments } = parameters as { accounts: string[]; manualAssignments: ManualAssignment[] };
+    const [ledger, documents] = inputs as unknown as readonly [
+      { readonly value: { readonly source: SourceFile; readonly entries: JournalEntry[] } },
+      { readonly value: { readonly records: InvoiceRecord[] } },
+    ];
+    const { source, entries } = ledger.value;
+    return Promise.resolve(matchDocuments({ ledger: source, entries, accounts, documents: documents.value.records, manualAssignments }));
+  },
+};
+
 const ledgerControlTool: Tool = {
   name: 'ledger-control',
   version: '1.0.0',
@@ -486,5 +561,6 @@ export function createEngineRegistry(): ToolRegistry {
   registry.register(invoiceFieldsTool);
   registry.register(ksefXmlTool);
   registry.register(linkDocumentsTool);
+  registry.register(matchDocumentsTool);
   return registry;
 }
