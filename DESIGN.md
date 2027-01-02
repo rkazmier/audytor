@@ -53,6 +53,11 @@ Podstawą jest Angular Material w gęstości „compact”, z motywem opartym na
 - **Pole do uzupełnienia**: tło `input-bg`, jak żółte pola w arkuszu Excel. Wartość wpisana ręcznie ma oznaczenie.
 - **Różnica**: obok siebie wartość z ksiąg, z dokumentu i różnica ze znakiem.
 - **Import**: postęp, możliwość przerwania, wynik z listą problemów.
+  Postęp: pasek `<progress>` w kolorze `primary` i pod nim procent oraz MB cyframi tabelarycznymi; „Przerwij” jest przyciskiem drugorzędnym.
+  Wybór pliku: ukryte `<input type="file">` uruchamiane przyciskiem (główny, gdy nic nie wczytano; drugorzędny „Wybierz inny plik” przy wyniku).
+- **Kroki pracy**: lista numerowana po lewej. Krok dostępny to przycisk, bieżący ma `aria-current="step"`, pasek `primary` z lewej i tło `surface-muted`. Krok niedostępny to tekst `text-muted`, a krok z kolejnej wersji ma dopisek „(w kolejnej wersji)”. Kroki pozostają w pamięci po przełączeniu.
+- **Wynik kontroli**: dane pliku (nazwa, SHA-256, okres, liczby) jako lista opisowa, pod nią status całości i tabela „Kontrola | Wynik | Problemy”. Wynik to status z ikoną (✓ zaliczone `match`, ✕ błąd `missing`, ? niesprawdzone `info`). Każda niezgodność jest osobnym punktem: wartość kontrolna, wartość z pliku i różnica.
+- **Decyzja z uzasadnieniem**: gdy wynik nie jest „zaliczone”, pod tabelą pole „Uzasadnienie” (`input-bg`) i przycisk główny „Zatwierdź decyzję”. Po zatwierdzeniu: status `match` z osobą i czasem oraz cytat uzasadnienia z lewym paskiem `border-strong`.
 
 ## Stany
 

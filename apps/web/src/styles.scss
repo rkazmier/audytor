@@ -1,5 +1,6 @@
 @use '@angular/material' as mat;
 @use './styles/tokens.css';
+@use './styles/ui.css';
 
 // Angular Material w gęstości „compact”; kolory i typografia z tokenów DESIGN.md.
 html {

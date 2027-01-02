@@ -1,11 +1,41 @@
 <a class="skip-link" href="#main">{{ t.app.skipToContent }}</a>
 <header class="app-header">
   <span class="app-name" translate="no">{{ t.app.name }}</span>
-</header>
-<main id="main" class="start">
-  <h1 class="start-title">{{ t.app.tagline }}</h1>
-  <p class="start-empty">{{ t.app.emptyState }}</p>
+  @if (order(); as o) {
+    <span class="app-order">{{ o.entityName }}, {{ o.periodStart }} – {{ o.periodEnd }}</span>
+  }
   <p class="engine-status" [class.engine-status--error]="engine().kind === 'error'" role="status">
     {{ engineText() }}
   </p>
-</main>
+</header>
+<div class="layout">
+  <nav class="steps" [attr.aria-label]="t.app.steps">
+    <ol>
+      @for (name of t.app.stepNames; track name; let i = $index) {
+        @let id = steps[i];
+        <li>
+          @if (id && (id === 'order' || order())) {
+            <button class="step" type="button" [attr.aria-current]="step() === id ? 'step' : null" (click)="step.set(id)">
+              {{ i + 1 }}. {{ name }}
+            </button>
+          } @else {
+            <span class="step step--off">
+              {{ i + 1 }}. {{ name }}
+              @if (!id) {
+                <small>({{ t.app.later }})</small>
+              }
+            </span>
+          }
+        </li>
+      }
+    </ol>
+  </nav>
+  <main id="main" class="content">
+    <p class="tagline">{{ t.app.tagline }}</p>
+    <!-- Oba kroki zostają w pamięci: powrót do zlecenia nie gubi wczytanych ksiąg. -->
+    <app-order-step [hidden]="step() !== 'order'" (done)="saveOrder($event)" />
+    @if (order(); as o) {
+      <app-ledger-step [hidden]="step() !== 'ledger'" [auditor]="o.auditor" />
+    }
+  </main>
+</div>

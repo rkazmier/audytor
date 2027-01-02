@@ -1,11 +1,15 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { pl } from '../i18n/pl';
 import { EngineClient } from './engine/engine-client';
+import { LedgerStep } from './ledger/ledger-step';
+import { OrderStep, type Order } from './order/order-step';
 
 type EngineState = { kind: 'loading' } | { kind: 'ready'; version: string } | { kind: 'error' };
+type Step = 'order' | 'ledger';
 
 @Component({
   selector: 'app-root',
+  imports: [OrderStep, LedgerStep],
   templateUrl: './app.html',
   styleUrl: './app.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -18,6 +22,9 @@ export class App implements OnInit {
     if (state.kind === 'ready') return pl.engine.ready(state.version);
     return state.kind === 'loading' ? pl.engine.loading : pl.engine.error;
   });
+  protected readonly order = signal<Order | null>(null);
+  protected readonly step = signal<Step>('order');
+  protected readonly steps: readonly (Step | null)[] = ['order', 'ledger', null, null, null, null];
   private readonly client = inject(EngineClient);
 
   async ngOnInit(): Promise<void> {
@@ -27,5 +34,10 @@ export class App implements OnInit {
     } catch {
       this.engine.set({ kind: 'error' });
     }
+  }
+
+  protected saveOrder(order: Order): void {
+    this.order.set(order);
+    this.step.set('ledger');
   }
 }

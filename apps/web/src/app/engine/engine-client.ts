@@ -1,5 +1,6 @@
 import { Injectable, InjectionToken, inject } from '@angular/core';
 import type { EngineRequest, EngineResponse } from '@audytor/engine';
+import type { LedgerRequest, LedgerResponse } from './ledger-import';
 
 /** Tworzy Web Worker z silnikiem. W testach podmieniany na atrapę. */
 export const ENGINE_WORKER_FACTORY = new InjectionToken<() => Worker>('ENGINE_WORKER_FACTORY', {
@@ -7,30 +8,52 @@ export const ENGINE_WORKER_FACTORY = new InjectionToken<() => Worker>('ENGINE_WO
   factory: () => () => new Worker(new URL('../../engine.worker', import.meta.url), { type: 'module' }),
 });
 
-type RequestBody<T extends EngineRequest = EngineRequest> = T extends EngineRequest ? Omit<T, 'id'> : never;
+type WorkerRequest = EngineRequest | LedgerRequest;
+type WorkerResponse = EngineResponse | LedgerResponse;
+type RequestBody<T extends WorkerRequest = WorkerRequest> = T extends WorkerRequest ? Omit<T, 'id'> : never;
+type Progress = Extract<LedgerResponse, { type: 'import-progress' }>;
+
+interface Pending {
+  readonly resolve: (response: WorkerResponse) => void;
+  readonly reject: (error: Error) => void;
+  readonly onProgress: ((progress: Progress) => void) | undefined;
+}
 
 @Injectable({ providedIn: 'root' })
 export class EngineClient {
   private readonly createWorker = inject(ENGINE_WORKER_FACTORY);
   private worker: Worker | undefined;
   private nextId = 1;
-  private readonly pending = new Map<number, { resolve: (r: EngineResponse) => void; reject: (e: Error) => void }>();
+  private readonly pending = new Map<number, Pending>();
 
-  request(body: RequestBody): Promise<EngineResponse> {
+  request(body: RequestBody): Promise<WorkerResponse> {
+    return this.send(body).response;
+  }
+
+  /** Wczytanie ksiąg: postęp trafia do `onProgress`, `abort` przerywa odczyt. */
+  importLedger(file: File, onProgress: (progress: Progress) => void): { response: Promise<WorkerResponse>; abort: () => void } {
+    const { id, response } = this.send({ type: 'import-ledger', file }, onProgress);
+    return { response, abort: () => this.getWorker().postMessage({ type: 'abort-import', id }) };
+  }
+
+  private send(body: RequestBody, onProgress?: (progress: Progress) => void): { id: number; response: Promise<WorkerResponse> } {
     const id = this.nextId++;
     const worker = this.getWorker();
-    return new Promise((resolve, reject) => {
-      this.pending.set(id, { resolve, reject });
+    const response = new Promise<WorkerResponse>((resolve, reject) => {
+      this.pending.set(id, { resolve, reject, onProgress });
       worker.postMessage({ ...body, id });
     });
+    return { id, response };
   }
 
   private getWorker(): Worker {
     if (this.worker) return this.worker;
     const worker = this.createWorker();
-    worker.addEventListener('message', ({ data }: MessageEvent<EngineResponse>) => {
+    worker.addEventListener('message', ({ data }: MessageEvent<WorkerResponse>) => {
       if (data.id === null) return;
-      this.pending.get(data.id)?.resolve(data);
+      const pending = this.pending.get(data.id);
+      if (data.type === 'import-progress') return pending?.onProgress?.(data);
+      pending?.resolve(data);
       this.pending.delete(data.id);
     });
     worker.addEventListener('error', () => {

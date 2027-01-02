@@ -27,10 +27,28 @@ async function render(fail = false): Promise<HTMLElement> {
 }
 
 describe('App', () => {
-  it('shows the Polish start page', async () => {
+  it('shows the Polish start page with an empty order', async () => {
     const page = await render();
-    expect(page.querySelector('h1')?.textContent).toContain('Test przychodów');
-    expect(page.textContent).toContain('Nie ma jeszcze żadnego zlecenia');
+    expect(page.querySelector('h1')?.textContent).toContain('Nowe zlecenie');
+    expect(page.textContent).toContain('Nie ma jeszcze zlecenia');
+  });
+
+  it('requires the order data before the ledger step', async () => {
+    const page = await render();
+    const submit = page.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    submit.click();
+    await vi.waitFor(() => expect(page.querySelectorAll('.field-error')).toHaveLength(5));
+    expect(page.querySelector('app-ledger-step')).toBeNull();
+
+    const values = { entityName: 'Przykład sp. z o.o.', periodStart: '2026-01-01', periodEnd: '2026-12-31', ksbVersion: 'KSB 2024', auditor: 'Anna Przykładowa' };
+    for (const [key, value] of Object.entries(values)) {
+      const input = page.querySelector<HTMLInputElement>(`#order-${key}`)!;
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+    }
+    submit.click();
+    await vi.waitFor(() => expect(page.querySelector('app-ledger-step')?.hasAttribute('hidden')).toBe(false));
+    expect(page.querySelector('header')?.textContent).toContain('Przykład sp. z o.o., 2026-01-01 – 2026-12-31');
   });
 
   it('pings the engine through the worker and shows its version', async () => {

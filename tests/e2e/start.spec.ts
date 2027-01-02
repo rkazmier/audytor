@@ -6,6 +6,7 @@ const workerScript = /worker/;
 test('start: silnik gotowy', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByText(/Silnik gotowy, wersja/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Nowe zlecenie' })).toBeVisible();
   await capture(page, 'start-gotowe');
 });
 
