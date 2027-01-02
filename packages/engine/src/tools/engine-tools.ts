@@ -5,6 +5,7 @@ import { importExcel } from '../import-excel/import-excel';
 import { EXCEL_FIELDS, type MappingProfile } from '../import-excel/mapping';
 import { importJpkKr, importJpkKrPd } from '../import-jpk/jpk-kr';
 import { combineSamples } from '../sampling/combine';
+import { PDF_TEXT_VERSION, readPdfText } from '../pdf/pdf-text';
 import { buildPopulation } from '../sampling/population';
 import type { SampleMethod, SampleMethodName } from '../sampling/sampling';
 import type { JsonSchema } from './json-schema';
@@ -102,16 +103,71 @@ const excelTool: Tool = {
   result: ledgerResult({ profile: MAPPING_PROFILE, entryRows: { type: 'array' }, skippedRows: { type: 'array' } }),
   run: async (parameters, inputs) => {
     const file = fileOf(inputs);
-    const chunks: Uint8Array[] = [];
-    for await (const chunk of file.read()) chunks.push(chunk);
-    const bytes = new Uint8Array(chunks.reduce((size, chunk) => size + chunk.length, 0));
-    let offset = 0;
-    for (const chunk of chunks) {
-      bytes.set(chunk, offset);
-      offset += chunk.length;
-    }
     const { profile } = parameters as { profile: MappingProfile };
-    return importExcel(bytes, { fileName: file.name, profile });
+    return importExcel(await readAll(file), { fileName: file.name, profile });
+  },
+};
+
+async function readAll(file: ToolFile): Promise<Uint8Array> {
+  const chunks: Uint8Array[] = [];
+  for await (const chunk of file.read()) chunks.push(chunk);
+  const bytes = new Uint8Array(chunks.reduce((size, chunk) => size + chunk.length, 0));
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return bytes;
+}
+
+const POSITION: JsonSchema = {
+  type: 'object',
+  required: ['x', 'y', 'width', 'height'],
+  properties: { x: { type: 'number' }, y: { type: 'number' }, width: { type: 'number' }, height: { type: 'number' } },
+};
+
+const TEXT_LINE: JsonSchema = {
+  type: 'object',
+  required: ['text', 'position', 'fragments'],
+  properties: {
+    text: { type: 'string' },
+    position: POSITION,
+    fragments: {
+      type: 'array',
+      items: { type: 'object', required: ['text', 'position', 'fontSize'], properties: { position: POSITION } },
+    },
+  },
+};
+
+const pdfTextTool: Tool = {
+  name: 'pdf-text',
+  version: PDF_TEXT_VERSION,
+  description:
+    'Czyta tekst z pliku PDF z numerem strony i położeniem, składa go w wiersze i oznacza skany, pliki uszkodzone i chronione hasłem.',
+  inputs: [{ kind: 'file', description: 'Plik PDF (faktura)' }],
+  parameters: NO_PARAMETERS,
+  result: {
+    type: 'object',
+    required: ['source', 'version', 'status', 'readable', 'detail', 'pageCount', 'pagesWithoutText', 'pages'],
+    properties: {
+      status: { enum: ['text', 'scan', 'wrong-format', 'malformed', 'password-protected'] },
+      readable: { type: 'boolean' },
+      detail: { type: ['string', 'null'] },
+      pageCount: { type: 'integer', minimum: 0 },
+      pagesWithoutText: { type: 'array', items: { type: 'integer', minimum: 1 } },
+      pages: {
+        type: 'array',
+        items: {
+          type: 'object',
+          required: ['page', 'width', 'height', 'lines'],
+          properties: { page: { type: 'integer', minimum: 1 }, lines: { type: 'array', items: TEXT_LINE } },
+        },
+      },
+    },
+  },
+  run: async (_parameters, inputs) => {
+    const file = fileOf(inputs);
+    return ok(await readPdfText(await readAll(file), { fileName: file.name }));
   },
 };
 
@@ -251,5 +307,6 @@ export function createEngineRegistry(): ToolRegistry {
   registry.register(excelTool);
   registry.register(ledgerControlTool);
   registry.register(revenueSampleTool);
+  registry.register(pdfTextTool);
   return registry;
 }

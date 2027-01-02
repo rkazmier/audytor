@@ -28,3 +28,5 @@
 | Wyłączenie spod progu | `trivialOverride` | Decyzja biegłego, że pozycja poniżej progu jest sumowana |
 | Profil mapowania | `MappingProfile` | Arkusz, wiersz nagłówków i kolumny pól zapisu (także część tekstu komórki, np. konto w opisie); JSON do ponownego użycia |
 | Pominięty wiersz | `SkippedRow` | Wiersz Excela poza danymi: tytuł, nagłówek, suma albo pusty; zawsze z powodem |
+| Skan | `scan` | PDF bez warstwy tekstowej na żadnej stronie; pól nie odczytujemy (bez OCR), biegły wpisuje je ręcznie |
+| Wiersz tekstu / fragment | `TextLine` / `TextFragment` | Tekst PDF złożony w wiersz po pokryciu w pionie; fragment ma stronę, położenie i wielkość czcionki |
