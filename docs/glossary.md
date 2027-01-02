@@ -38,4 +38,7 @@
 | Pole dokumentu | `DocumentField` | Wartość z surowym tekstem, stroną, położeniem i regułą; pole niepewne jest puste z powodem (`missingReason`) |
 | Faktura do porównania | `InvoiceRecord` | Jeden dokument z plikiem XML, PDF albo obydwoma (`linkDocuments`); wartości z XML, różnice plików w `differences` |
 | NIP sprzedawcy | `sellerTaxId` | Z `Podmiot1` w XML i z kolumny „Sprzedawca” w PDF; łączy pliki bez numeru KSeF |
+| Dopasowanie | `matchDocuments` / `EntryMatch` | Zapis przychodu wskazuje fakturę: ręczne przypisanie, numer KSeF, klucz numeru dokumentu; kwota, data i kontrahent tylko rozstrzygają niejednoznaczność |
+| Podpowiedź | `Hint` | Faktura bez zapisu podobna do zapisu bez faktury (co najmniej dwie zgodne cechy); nie jest dopasowaniem |
+| Ręczne przypisanie | `ManualAssignment` | Biegły wskazuje fakturę zapisu (np. skan); cofnięcie to ponowne dopasowanie bez przypisania |
 | Wpis ręczny | `manual` | Wartość pola wpisana przez biegłego (`enterFieldManually`); walidowana jak reguła i oznaczona |
