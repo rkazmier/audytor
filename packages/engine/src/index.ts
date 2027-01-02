@@ -7,6 +7,7 @@ export * from './pdf';
 export * from './ksef';
 export * from './findings';
 export * from './matching';
+export * from './misstatements';
 export * from './tools';
 export { ENGINE_VERSION, handleRequest } from './protocol';
 export type { EngineRequest, EngineResponse, ErrorResponse, PingRequest, PongResponse } from './protocol';

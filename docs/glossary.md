@@ -42,4 +42,8 @@
 | Porównanie | `compareDocuments` / `Comparison` | Zapis (suma wierszy na kontach przychodów) a faktura: kwota, waluta, miesiąc, rok, kontrahent, numer KSeF (`ComparisonCheck`); brak wartości po jednej stronie = „niesprawdzone”. Daje propozycję statusu i ustalenia |
 | Podpowiedź | `Hint` | Faktura bez zapisu podobna do zapisu bez faktury (co najmniej dwie zgodne cechy); nie jest dopasowaniem |
 | Ręczne przypisanie | `ManualAssignment` | Biegły wskazuje fakturę zapisu (np. skan); cofnięcie to ponowne dopasowanie bez przypisania |
+| Decyzja | `Decision` | Ocena biegłego jednej pozycji testu (zapisu): zatwierdzona / do wyjaśnienia / odrzucona = `approved` / `to-clarify` / `rejected`; odrzucona wymaga komentarza |
+| Zamknięcie pozycji | `Closure` | Rozstrzygnięcie pozycji bez dowodu: `alternative-procedure` (opis i dowód) albo `full-misstatement` (zniekształcenie w pełnej kwocie zapisu); AC-66 |
+| Podsumowanie zniekształceń | `summarizeMisstatements` / `MisstatementSummary` | Sumy z decyzji jak w zakładce „Zniekształcenia” arkusza: razem, od progu, poniżej progu, niewyjaśnione |
+| Sygnał istotności | `MaterialitySignal` | \|od progu\| > istotność wykonawcza; \|od progu\| + niewyjaśnione > istotność ogólna. Sygnał, nie wniosek (AC-31) |
 | Wpis ręczny | `manual` | Wartość pola wpisana przez biegłego (`enterFieldManually`); walidowana jak reguła i oznaczona |

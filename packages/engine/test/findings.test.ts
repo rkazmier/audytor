@@ -79,10 +79,10 @@ async function fromCases(): Promise<{ findings: Finding[]; decisions: Decision[]
     findings.push(created.value);
     if (cutoff) {
       decisions.push({
-        revenueLineKey: created.value.subject,
-        findingId: created.value.id,
+        journalNo: created.value.subject,
         kind: 'approved',
         misstatement: toGr(item.effectGr),
+        closure: null,
         by: 'Biegły A',
         at: '2027-01-02T10:00:00',
         comment: 'Przykładowa decyzja z cases.json',
@@ -208,9 +208,9 @@ describe('findings (SPEC-002)', () => {
     const t03 = findings.find((finding) => finding.explanation.params['case'] === 'T03') as Finding;
     expect(t02.effect).toBeNull();
     expect(t03.effect).toBeNull();
-    expect(decisions.map((decision) => [decision.findingId, decision.misstatement])).toEqual([
-      [t02.id, 11800000],
-      [t03.id, 0],
+    expect(decisions.map((decision) => [decision.journalNo, decision.misstatement])).toEqual([
+      [t02.subject, 11800000],
+      [t03.subject, 0],
     ]);
     const withEffect = createFinding(validInput({ exceptionKind: 'other-year', effect: toGr(11800000) }));
     expect(withEffect).toEqual({ ok: false, error: expect.objectContaining({ code: 'cutoff-effect' }) });
