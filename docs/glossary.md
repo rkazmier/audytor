@@ -30,3 +30,6 @@
 | Pominięty wiersz | `SkippedRow` | Wiersz Excela poza danymi: tytuł, nagłówek, suma albo pusty; zawsze z powodem |
 | Skan | `scan` | PDF bez warstwy tekstowej na żadnej stronie; pól nie odczytujemy (bez OCR), biegły wpisuje je ręcznie |
 | Wiersz tekstu / fragment | `TextLine` / `TextFragment` | Tekst PDF złożony w wiersz po pokryciu w pionie; fragment ma stronę, położenie i wielkość czcionki |
+| Odczyt pól faktury | `FieldExtractor` | Zamienia tekst PDF na pola faktury; w etapie 1 reguły etykiet (`ruleFieldExtractor`, słownik `LABELS`) |
+| Pole dokumentu | `DocumentField` | Wartość z surowym tekstem, stroną, położeniem i regułą; pole niepewne jest puste z powodem (`missingReason`) |
+| Wpis ręczny | `manual` | Wartość pola wpisana przez biegłego (`enterFieldManually`); walidowana jak reguła i oznaczona |

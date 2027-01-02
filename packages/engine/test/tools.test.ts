@@ -66,6 +66,7 @@ describe('tool registry (SPEC-002)', () => {
       'ledger-control',
       'revenue-sample',
       'pdf-text',
+      'invoice-fields',
     ]);
   });
 });
