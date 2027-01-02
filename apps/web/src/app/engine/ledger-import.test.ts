@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { parseProfile, serializeProfile, type Gr, type IsoDate, type MappingProfile } from '@audytor/engine';
+import { parseProfile, serializeProfile, toGr, type Gr, type IsoDate, type MappingProfile, type SampleMethod } from '@audytor/engine';
 import { createLedgerImportHandler, type LedgerFile, type LedgerRequest, type LedgerResponse, type SheetPreview } from './ledger-import';
 
 const root = fileURLToPath(new URL('../../../../../test-data/', import.meta.url));
@@ -181,6 +181,9 @@ describe('Excel ledger import in the worker', () => {
 
 const samples = JSON.parse(readFileSync(root + 'expected/samples.json', 'utf8')) as {
   population: { count: number; sumGr: number };
+  mus: { intervalGr: number; startGr: number; items: { key: string; hits: number }[] };
+  threshold: { thresholdGr: number; items: string[] };
+  systematic: { step: number; start: number; items: string[] };
 };
 
 /** Kwoty kont przychodów z AC-57 (SPEC-001); sprawozdanie równe zbiorowi z `samples.json`. */
@@ -188,7 +191,7 @@ const account700 = 362_179_680;
 const account730 = 361_484_954;
 
 /** Jedna obsługa jak w Workerze: księgi wczytane raz, potem zbiór z wybranych kont. */
-function session(): (request: Body | Extract<LedgerRequest, { type: 'reconcile-revenue' }>) => Promise<LedgerResponse> {
+function session(): (request: Body | Extract<LedgerRequest, { type: 'reconcile-revenue' | 'select-sample' }>) => Promise<LedgerResponse> {
   let resolve: (message: LedgerResponse) => void = () => undefined;
   const handle = createLedgerImportHandler((message) => {
     if (message.type !== 'import-progress') resolve(message);
@@ -249,5 +252,42 @@ describe('revenue accounts and statement reconciliation in the worker', () => {
 
   it('answers no-ledger before any ledger is read', async () => {
     expect(await session()({ type: 'reconcile-revenue', id: 3, accounts: ['700-1'], statementAmount: null })).toEqual({ type: 'no-ledger', id: 3 });
+  });
+});
+
+describe('sample selection in the worker', () => {
+  async function select(methods: readonly SampleMethod[]) {
+    const send = session();
+    await send({ type: 'import-ledger', id: 1, file: file('1_Ksiegi/JPK_KR_PD_2026.xml'), period: year });
+    return send({ type: 'select-sample', id: 2, accounts: ['700-1', '730-1'], methods });
+  }
+  const mus = { method: 'mus', intervalGr: toGr(samples.mus.intervalGr), startGr: toGr(samples.mus.startGr) } as const;
+  const threshold = { method: 'threshold', thresholdGr: toGr(samples.threshold.thresholdGr) } as const;
+
+  it('AC-17: combined methods test every item once, keep all reasons, parameters and algorithm versions', async () => {
+    const response = await select([mus, threshold]);
+    if (response.type !== 'sample-selected') throw new Error(JSON.stringify(response));
+    const { sample } = response;
+    expect(sample.items.map((i) => i.key).sort()).toEqual(samples.mus.items.map((i) => i.key).sort());
+    const key = samples.threshold.items[0]!;
+    expect(sample.items.find((i) => i.key === key)?.reasons.map((r) => r.method)).toEqual(['mus', 'threshold']);
+    expect(sample.items.find((i) => i.key === key)).toMatchObject({ journalNo: '4/SP/02/2026', account: '730-1' });
+    expect(sample.methods.map((m) => [m.algorithmVersion, m.parameters])).toEqual([
+      ['mus/1', { intervalGr: samples.mus.intervalGr, startGr: samples.mus.startGr }],
+      ['threshold/1', { thresholdGr: samples.threshold.thresholdGr }],
+    ]);
+    expect(sample.sum).toBe(sample.items.reduce((sum, i) => sum + i.amount, 0));
+  });
+
+  it('AC-16: a custom method with a pasted list needs a name and a justification; AC-18: it is not projectable', async () => {
+    const custom = { method: 'custom', name: 'Korekty', justification: 'Ryzyko korekt na koniec roku.', list: ['1/PK/12/2026'] } as const;
+    const response = await select([{ method: 'systematic', step: samples.systematic.step, start: samples.systematic.start }, custom]);
+    if (response.type !== 'sample-selected') throw new Error(JSON.stringify(response));
+    expect(response.sample.items).toHaveLength(samples.systematic.items.length + 1);
+    expect(response.sample.projectable).toBe(false);
+    expect(await select([{ ...custom, justification: ' ' }])).toMatchObject({
+      type: 'sample-failed',
+      error: { code: 'invalid-parameter', field: 'justification', methodIndex: 0 },
+    });
   });
 });

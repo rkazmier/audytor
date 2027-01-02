@@ -6,6 +6,9 @@ import type {
   ExcelImportError,
   JpkImportError,
   LedgerCheckId,
+  MethodSample,
+  SampleMethodName,
+  SelectionReason,
   NotCheckedReason,
   SkipReason,
   Thresholds,
@@ -61,6 +64,79 @@ const thresholdNames = {
   performanceMateriality: 'Istotność wykonawcza',
   clearlyTrivialThreshold: 'Próg błędów jawnie nieistotnych',
 } satisfies Record<keyof Thresholds, string>;
+
+const methodNames = {
+  mus: 'Dobór według wartości (MUS)',
+  threshold: 'Dobór od progu',
+  systematic: 'Dobór systematyczny',
+  random: 'Dobór losowy',
+  characteristics: 'Dobór celowy według cech',
+  custom: 'Metoda własna',
+} satisfies Record<SampleMethodName, string>;
+
+const quoted = (text: unknown): string => `„${String(text)}”`;
+const amountOf = (gr: unknown): string => formatGr(Number(gr));
+
+/** Warunki reguły doboru (AC-16) w kolejności pól formularza. */
+function describeRule(rule: Record<string, unknown>): string {
+  const parts = [
+    rule['accounts'] && `konta: ${(rule['accounts'] as string[]).join(', ')}`,
+    rule['counterparty'] && `kontrahent: ${quoted(rule['counterparty'])}`,
+    rule['periodFrom'] && `księgowane od ${String(rule['periodFrom'])}`,
+    rule['periodTo'] && `księgowane do ${String(rule['periodTo'])}`,
+    rule['minAmountGr'] !== undefined && `kwota od ${amountOf(rule['minAmountGr'])}`,
+    rule['maxAmountGr'] !== undefined && `kwota do ${amountOf(rule['maxAmountGr'])}`,
+    rule['descriptionContains'] && `opis zawiera ${quoted(rule['descriptionContains'])}`,
+    rule['documentKinds'] && `rodzaj dowodu: ${(rule['documentKinds'] as string[]).join(', ')}`,
+  ];
+  return parts.filter(Boolean).join('; ');
+}
+
+function describeMethod({ method, parameters: p }: MethodSample): string {
+  switch (method) {
+    case 'random':
+      return `ziarno ${quoted(p['seed'])}, liczba pozycji ${String(p['size'])}`;
+    case 'systematic':
+      return `co ${String(p['step'])}. pozycja, od ${String(p['start'])}.`;
+    case 'mus':
+      return `interwał ${amountOf(p['intervalGr'])}, start ${amountOf(p['startGr'])}`;
+    case 'threshold':
+      return `pozycje od ${amountOf(p['thresholdGr'])}`;
+    case 'characteristics':
+      return describeRule(p['rule'] as Record<string, unknown>);
+    case 'custom': {
+      const how = p['rule'] ? describeRule(p['rule'] as Record<string, unknown>) : `lista: ${(p['list'] as string[]).join(', ')}`;
+      return `${quoted(p['name'])}: ${how}`;
+    }
+  }
+}
+
+const hitsText = (n: number): string => (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'trafienia' : 'trafień');
+
+const samplingFields: Record<string, string> = {
+  seed: 'Ziarno',
+  size: 'Liczba pozycji',
+  step: 'Krok (co która pozycja)',
+  start: 'Pozycja startowa',
+  intervalGr: 'Interwał',
+  startGr: 'Start',
+  thresholdGr: 'Próg',
+  name: 'Nazwa metody',
+  justification: 'Uzasadnienie metody',
+  list: 'Lista pozycji',
+  'rule.accounts': 'Konta',
+  'rule.counterparty': 'Kontrahent',
+  'rule.periodFrom': 'Data księgowania od',
+  'rule.periodTo': 'Data księgowania do',
+  'rule.minAmountGr': 'Kwota od',
+  'rule.maxAmountGr': 'Kwota do',
+  'rule.descriptionContains': 'Słowo w opisie',
+  'rule.documentKinds': 'Rodzaj dowodu',
+};
+
+const optionalAmount = 'W złotych, pole nieobowiązkowe.';
+const badAmount = 'Nieczytelna kwota. Wpisz ją w złotych, np. 5 000,00.';
+const badDate = 'Wpisz datę w postaci RRRR-MM-DD.';
 
 export const pl = {
   money: formatGr,
@@ -301,6 +377,83 @@ export const pl = {
     saveThresholds: 'Zapisz progi',
     thresholdsSaved: (t: Thresholds) =>
       `Progi zapisane. ${(Object.keys(thresholdNames) as (keyof Thresholds)[]).map((k) => `${thresholdNames[k]}: ${formatGr(t[k])}`).join('; ')}.`,
-    samplingLater: 'Dobór próby pojawi się w kolejnej wersji.',
+  },
+  sampling: {
+    title: 'Dobór próby',
+    hint: 'Wybierz metodę, wpisz parametry i dodaj ją do próby. Metody można łączyć. Zmiana kont usuwa dobraną próbę.',
+    method: 'Metoda doboru',
+    methods: methodNames,
+    source: 'Pozycje metody własnej',
+    sources: { rule: 'Według reguły', list: 'Wklejona lista' },
+    ruleHint: 'Pozycja trafia do próby, gdy spełnia wszystkie wypełnione warunki.',
+    fields: samplingFields,
+    notes: {
+      seed: 'Np. 2026-TEST-1. To samo ziarno daje tę samą próbę.',
+      size: 'Liczba całkowita, np. 25.',
+      step: 'Liczba całkowita, np. 10.',
+      start: 'Nie większa niż krok, np. 4.',
+      intervalGr: 'W złotych, np. 100 000,00.',
+      startGr: 'W złotych, nie większy niż interwał, np. 37 000,00.',
+      thresholdGr: 'W złotych, np. 150 000,00. Do próby trafiają pozycje od tej kwoty.',
+      justification: 'Dlaczego te pozycje trafiają do próby.',
+      list: 'Numery zapisów albo „nr zapisu|konto”, każdy w osobnym wierszu.',
+      'rule.accounts': 'Oddziel przecinkiem, np. 700-1, 730-1.',
+      'rule.counterparty': 'Fragment nazwy albo NIP.',
+      'rule.minAmountGr': optionalAmount,
+      'rule.maxAmountGr': optionalAmount,
+      'rule.documentKinds': 'Oddziel przecinkiem, np. FV, PK.',
+    } as Record<string, string | undefined>,
+    errors: {
+      seed: 'Wpisz ziarno.',
+      size: 'Wpisz liczbę całkowitą od 1, nie większą niż liczba pozycji zbioru.',
+      step: 'Wpisz liczbę całkowitą od 1.',
+      start: 'Wpisz liczbę całkowitą od 1, nie większą niż krok i liczba pozycji zbioru.',
+      intervalGr: 'Wpisz kwotę w złotych większą od 0,00, np. 100 000,00.',
+      startGr: 'Wpisz kwotę większą od 0,00 i nie większą niż interwał.',
+      thresholdGr: 'Wpisz kwotę w złotych większą od 0,00, np. 150 000,00.',
+      name: 'Wpisz nazwę metody.',
+      justification: 'Wpisz uzasadnienie metody.',
+      list: 'Wklej co najmniej jeden numer zapisu.',
+      rule: 'Wypełnij co najmniej jeden warunek reguły.',
+      'rule.periodFrom': badDate,
+      'rule.periodTo': badDate,
+      'rule.minAmountGr': badAmount,
+      'rule.maxAmountGr': badAmount,
+    } as Record<string, string | undefined>,
+    invalid: 'Sprawdź tę wartość.',
+    unknownItems: (values: readonly string[]) => `Tych pozycji nie ma w zbiorze: ${values.join(', ')}. Popraw listę.`,
+    add: 'Dodaj metodę do próby',
+    calculating: 'Dobieranie próby…',
+    workerError: 'Silnik nie dobrał próby. Wczytaj księgi ponownie w kroku „Księgi”.',
+    empty: 'Próba jest pusta. Dodaj co najmniej jedną metodę doboru.',
+    methodsTitle: (n: number) => `Metody w próbie (${n})`,
+    describe: describeMethod,
+    methodResult: (count: number, version: string) => `Wybrano: ${count} ${items(count)}. Algorytm: ${version}.`,
+    excluded: (list: readonly { amount: number }[]) =>
+      `Poza metodą: ${list.length} ${items(list.length)} z kwotą ujemną lub zerową, razem ${formatGr(list.reduce((sum, i) => sum + i.amount, 0))}.`,
+    notProjectable: 'Nie przenosić na cały zbiór.',
+    remove: 'Usuń',
+    removeLabel: (n: number) => `Usuń metodę ${n}`,
+    previewTitle: 'Podgląd próby',
+    summary: (count: number, sum: number, population: number) =>
+      `Próba: ${count} ${items(count)} z ${population} w zbiorze, razem ${formatGr(sum)}. Pozycja wybrana kilka razy jest testowana raz.`,
+    sampleNotProjectable: 'Próba zawiera metody oznaczone „nie przenosić na cały zbiór”. Wyników ich pozycji nie przenosi się na cały zbiór.',
+    columns: {
+      no: 'Lp.',
+      journalNo: 'Nr zapisu',
+      account: 'Konto',
+      date: 'Data księgowania',
+      documentNo: 'Nr dowodu',
+      amount: 'Kwota',
+      reasons: 'Powody wyboru',
+    },
+    reasons: (reasons: readonly SelectionReason[], methods: readonly MethodSample[]) =>
+      reasons
+        .map(({ methodIndex, method, hits }) => {
+          const custom = method === 'custom' ? ` ${quoted(methods[methodIndex]?.parameters['name'])}` : '';
+          const count = method === 'mus' && hits > 1 ? ` (${hits} ${hitsText(hits)})` : '';
+          return `${methodIndex + 1}. ${methodNames[method]}${custom}${count}`;
+        })
+        .join('; '),
   },
 } as const;
