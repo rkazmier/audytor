@@ -242,7 +242,7 @@ const ksefXmlTool: Tool = {
         items: {
           type: 'object',
           required: ['code', 'severity', 'message'],
-          properties: { code: { enum: ['ksef-checksum', 'not-confirmed-in-ksef'] }, severity: { enum: ['warning', 'info'] } },
+          properties: { code: { enum: ['ksef-checksum', 'not-confirmed-in-ksef', 'advance-invoice'] }, severity: { enum: ['warning', 'info'] } },
         },
       },
     },

@@ -33,7 +33,7 @@ export type KsefXmlError =
   | { readonly code: 'forbidden-dtd' };
 
 export interface KsefNote {
-  readonly code: 'ksef-checksum' | 'not-confirmed-in-ksef';
+  readonly code: 'ksef-checksum' | 'not-confirmed-in-ksef' | 'advance-invoice';
   readonly severity: 'warning' | 'info';
   readonly message: string;
 }
@@ -55,6 +55,16 @@ const XML_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const XML_AMOUNT = /^(-?)(\d+)(?:\.(\d+))?$/;
 const NET_FIELD = /^P_13_\d+(?:_\d+)?$/;
 const CORRECTION_KINDS = new Set(['KOR', 'KOR_ZAL', 'KOR_ROZ']);
+/**
+ * Noty przy fakturach zaliczkowych i rozliczeniowych (decyzja biegłego 3A w PR #43, SPEC-003 §4).
+ * Kwota `P_13_*` zostaje bez zmian; nota mówi, że nie musi to być przychód, a biegły sam ocenia porównanie.
+ */
+export const ADVANCE_INVOICE_NOTES: ReadonlyMap<string, string> = new Map([
+  ['ZAL', 'Faktura zaliczkowa: kwota to zaliczka, nie przychód'],
+  ['KOR_ZAL', 'Korekta faktury zaliczkowej: kwota to korekta zaliczki, nie przychodu'],
+  ['ROZ', 'Faktura rozliczeniowa: kwota może nie obejmować zaliczek'],
+  ['KOR_ROZ', 'Korekta faktury rozliczeniowej: kwota może nie obejmować zaliczek'],
+]);
 
 class Failure {
   constructor(readonly error: KsefXmlError) {}
@@ -74,7 +84,13 @@ export function readKsefInvoice(bytes: Uint8Array, options: { readonly fileName:
   const file = { name: options.fileName, sha256: sha256Hex(bytes), kind: 'ksef-xml' as const };
   const ksef = ksefNumber(options.fileName);
   const fields = { ...invoiceFields(root.value), ksefNumber: ksef.field };
-  const notes: KsefNote[] = [...ksef.notes, { code: 'not-confirmed-in-ksef', severity: 'info', message: NOT_CONFIRMED_IN_KSEF }];
+  const kind = childOf(root.value, 'Fa', 'RodzajFaktury')?.text.trim() ?? '';
+  const advance = ADVANCE_INVOICE_NOTES.get(kind);
+  const notes: KsefNote[] = [
+    ...ksef.notes,
+    ...(advance === undefined ? [] : [{ code: 'advance-invoice' as const, severity: 'warning' as const, message: advance }]),
+    { code: 'not-confirmed-in-ksef', severity: 'info', message: NOT_CONFIRMED_IN_KSEF },
+  ];
   return ok({ file, readable: true, fields, extractor: { name: 'ksef-xml', version: KSEF_XML_VERSION }, notes });
 }
 

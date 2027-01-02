@@ -34,6 +34,7 @@ Liczby pochodzą z `test-data/expected/ksef-invoices.json`.
 | Czy kwotę w PLN liczyć kursem z faktury (`KursWaluty`)? | Tak, oznaczona jako wyliczona |
 | Jak zaokrąglać kwotę w PLN, gdy iloczyn nie daje pełnych groszy? | Do pełnego grosza, połowa od zera (odpowiedź 1A w PR #43) |
 | Czy suma kontrolna numeru KSeF to CRC-8: wielomian 0x07, wartość początkowa 0x00, bez odbicia bitów, z pierwszych 32 znaków? | Tak (odpowiedź 2A w PR #43) |
+| Jak traktować faktury zaliczkowe i rozliczeniowe (`RodzajFaktury` ZAL, ROZ, KOR_ZAL, KOR_ROZ)? | Kwota netto to suma `P_13_*` jak zwykle; przy dokumencie jest ostrzeżenie `advance-invoice` z rodzajem faktury, np. „Faktura zaliczkowa: kwota to zaliczka, nie przychód”. Biegły sam ocenia porównanie (odpowiedź 3A w PR #43) |
 
 ## 5. Źródła
 - [Broszura o strukturze FA(3), Ministerstwo Finansów](https://ksef.podatki.gov.pl/media/nuclnu0w/broszura-informacyjna-dotyczaca-struktury-logicznej-fa-3.pdf)

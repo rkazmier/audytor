@@ -151,6 +151,27 @@ describe('KSeF XML invoices (SPEC-003)', () => {
     expect(summed.fields.correctedNumber).toMatchObject({ value: null, missingReason: expect.stringMatching(/nie jest korektą/) });
   });
 
+  it('AC-47: advance and settlement invoices keep the P_13_* amount and carry a warning with the invoice kind (decision 3A)', () => {
+    const fa = (kind: string): string => `${HEAD}<P_6>2026-01-05</P_6><P_13_1>100.00</P_13_1><RodzajFaktury>${kind}</RodzajFaktury>`;
+    const messages: Record<string, RegExp> = {
+      ZAL: /^Faktura zaliczkowa: kwota to zaliczka, nie przychód$/,
+      KOR_ZAL: /^Korekta faktury zaliczkowej/,
+      ROZ: /^Faktura rozliczeniowa: kwota może nie obejmować zaliczek$/,
+      KOR_ROZ: /^Korekta faktury rozliczeniowej/,
+    };
+    for (const [kind, message] of Object.entries(messages)) {
+      const document = read(invoice(fa(kind)));
+      expect(document.fields.netAmountPln.value).toBe(10000);
+      expect(document.notes.filter((note) => note.code === 'advance-invoice')).toEqual([
+        { code: 'advance-invoice', severity: 'warning', message: expect.stringMatching(message) },
+      ]);
+    }
+    for (const kind of ['VAT', 'KOR', 'UPR']) {
+      expect(read(invoice(fa(kind))).notes.some((note) => note.code === 'advance-invoice')).toBe(false);
+    }
+    expect(read(invoice(`${HEAD}<P_13_1>1.00</P_13_1>`)).notes.some((note) => note.code === 'advance-invoice')).toBe(false);
+  });
+
   it('AC-48: sale date is P_6, else the same P_6A of all rows; different dates or OkresFa leave it empty', () => {
     const rows = readTestXml('1112223335-20261125-873B960A5C17-40.xml').fields.saleDate;
     expect(rows).toMatchObject({ value: '2026-11-23', xmlPath: '/Faktura/Fa/FaWiersz[1]/P_6A + /Faktura/Fa/FaWiersz[2]/P_6A' });
