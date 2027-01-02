@@ -1,0 +1,111 @@
+@let s = state();
+<h1 class="title">{{ t.ledger.title }}</h1>
+<input #picker class="visually-hidden" type="file" accept=".xml,application/xml,text/xml" tabindex="-1" aria-hidden="true" (change)="read($event)" />
+
+<div role="status" aria-live="polite">
+  @switch (s.kind) {
+    @case ('empty') {
+      <p class="hint">{{ t.ledger.hint }}</p>
+    }
+    @case ('reading') {
+      <p class="hint">{{ t.ledger.reading(s.name) }}</p>
+      <progress class="progress" [attr.aria-label]="t.ledger.reading(s.name)" [value]="s.read" [max]="s.total || 1"></progress>
+      <p class="field-hint tabular progress-text">{{ t.ledger.progress(s.read, s.total) }}</p>
+    }
+    @case ('aborted') {
+      <p class="status status-not-checked">{{ t.ledger.aborted }}</p>
+    }
+    @case ('error') {
+      <p class="status status-failed" role="alert">{{ s.message }}</p>
+    }
+  }
+</div>
+
+@if (s.kind === 'reading') {
+  <button class="btn" type="button" (click)="stop()">{{ t.ledger.abort }}</button>
+} @else if (s.kind !== 'ready') {
+  <button class="btn btn-primary" type="button" (click)="picker.click()">{{ t.ledger.choose }}</button>
+} @else {
+  @let ledger = s.ledger;
+  @let report = ledger.report;
+  <dl class="facts">
+    <dt>{{ t.ledger.file }}</dt>
+    <dd translate="no">{{ ledger.source.name }} ({{ ledger.header.systemCode }} {{ ledger.header.schemaVersion }})</dd>
+    <dt>{{ t.ledger.sha256 }}</dt>
+    <dd class="hash" translate="no">{{ ledger.source.sha256 }}</dd>
+    <dt>{{ t.ledger.period }}</dt>
+    <dd class="tabular">{{ ledger.header.periodStart }} – {{ ledger.header.periodEnd }}</dd>
+    <dt>{{ t.ledger.content }}</dt>
+    <dd class="tabular">{{ t.ledger.counts(ledger.entryCount, ledger.lineRecords) }}</dd>
+  </dl>
+  <button class="btn" type="button" (click)="picker.click()">{{ t.ledger.chooseOther }}</button>
+
+  <h2 class="section-title" id="control-title">{{ t.control.title }}</h2>
+  <p class="status status-{{ report.result }}">{{ t.control.overall[report.result] }}</p>
+  <div class="table-wrap">
+    <table class="table" aria-labelledby="control-title">
+      <thead>
+        <tr>
+          <th scope="col">{{ t.control.check }}</th>
+          <th scope="col">{{ t.control.result }}</th>
+          <th scope="col">{{ t.control.details }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (check of report.checks; track check.id) {
+          <tr>
+            <th scope="row">{{ t.control.checks[check.id] }}</th>
+            <td>
+              <span class="status status-{{ check.result }}">
+                <span aria-hidden="true">{{ check.result === 'passed' ? '✓' : check.result === 'failed' ? '✕' : '?' }}</span>
+                {{ t.control.results[check.result] }}
+              </span>
+            </td>
+            <td>
+              @if (check.notCheckedReason) {
+                {{ t.control.notChecked[check.notCheckedReason] }}
+              }
+              @if (check.findings.length) {
+                <ul class="findings">
+                  @for (finding of check.findings; track $index) {
+                    <li class="tabular" translate="no">{{ t.control.finding(finding) }}</li>
+                  }
+                </ul>
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  @if (report.result !== 'passed') {
+    <h2 class="section-title">{{ t.control.decisionTitle }}</h2>
+    @if (s.decision; as decision) {
+      <p class="status status-passed">{{ t.control.saved(decision.by, decision.at) }}</p>
+      <p class="quote">{{ decision.justification }}</p>
+    } @else {
+      <form novalidate (submit)="decide($event)">
+        <div class="field">
+          <label for="justification">{{ t.control.justification }}</label>
+          <textarea
+            id="justification"
+            class="input"
+            name="justification"
+            [value]="justification()"
+            (input)="typed($event)"
+            [attr.aria-invalid]="decisionError() ? 'true' : null"
+            aria-describedby="justification-note"
+          ></textarea>
+          <p class="{{ decisionError() ? 'field-error' : 'field-hint' }}" id="justification-note">
+            {{ decisionError() ?? t.control.justificationHint }}
+          </p>
+        </div>
+        <button class="btn btn-primary" type="submit">{{ t.control.save }}</button>
+      </form>
+    }
+  }
+  @if (report.result === 'passed' || s.decision) {
+    <p class="hint next">{{ t.control.nextLater }}</p>
+  }
+}

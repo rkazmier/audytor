@@ -1,0 +1,27 @@
+<form novalidate (submit)="submit($event)">
+  <h1 class="title">{{ t.order.title }}</h1>
+  <p class="hint">{{ t.order.hint }}</p>
+  @for (field of fields; track field.key) {
+    @let error = submitted() ? errors()[field.key] : undefined;
+    <div class="field">
+      <label [for]="'order-' + field.key">{{ t.order[field.key] }}</label>
+      <input
+        class="input"
+        [id]="'order-' + field.key"
+        [name]="field.key"
+        [type]="field.type"
+        autocomplete="off"
+        [value]="values()[field.key]"
+        (input)="set(field.key, $event)"
+        [attr.aria-invalid]="error ? 'true' : null"
+        [attr.aria-describedby]="error ? 'order-' + field.key + '-error' : field.hint ? 'order-' + field.key + '-hint' : null"
+      />
+      @if (error) {
+        <p class="field-error" [id]="'order-' + field.key + '-error'">{{ error }}</p>
+      } @else if (field.hint) {
+        <p class="field-hint" [id]="'order-' + field.key + '-hint'">{{ field.hint }}</p>
+      }
+    </div>
+  }
+  <button class="btn btn-primary" type="submit">{{ t.order.next }}</button>
+</form>
