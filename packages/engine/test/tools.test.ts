@@ -65,6 +65,7 @@ describe('tool registry (SPEC-002)', () => {
       'import-excel',
       'ledger-control',
       'revenue-sample',
+      'pdf-text',
     ]);
   });
 });
