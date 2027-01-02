@@ -73,6 +73,7 @@ describe('tool registry (SPEC-002)', () => {
       'match-documents',
       'compare-documents',
       'misstatements',
+      'export-workpaper',
     ]);
   });
 });

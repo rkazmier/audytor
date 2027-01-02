@@ -15,6 +15,7 @@ import { combineSamples } from '../sampling/combine';
 import { INVOICE_FIELDS, INVOICE_FIELDS_VERSION, ruleFieldExtractor, type InvoiceDocument } from '../pdf/invoice-fields';
 import { PDF_TEXT_VERSION, readPdfText, type PdfText } from '../pdf/pdf-text';
 import { buildPopulation } from '../sampling/population';
+import { exportWorkpaper, WORKPAPER_VERSION, type WorkpaperInput } from '../workpaper/workpaper';
 import type { SampleMethod, SampleMethodName } from '../sampling/sampling';
 import type { JsonSchema } from './json-schema';
 import { ToolRegistry, type Tool, type ToolFile, type ToolInput } from './registry';
@@ -669,6 +670,48 @@ const misstatementsTool: Tool = {
   },
 };
 
+const WORKPAPER_KEYS = ['engagement', 'sourceFiles', 'ledgerControl', 'population', 'sample', 'items', 'decisions'];
+
+const workpaperTool: Tool = {
+  name: 'export-workpaper',
+  version: WORKPAPER_VERSION,
+  description:
+    'Tworzy arkusz roboczy Excel przychodów: zakładki Zlecenie, Test i Zniekształcenia z działającymi formułami jak we wzorze oraz Pliki źródłowe (SHA-256) i Próba (metody, parametry, powód wyboru pozycji).',
+  inputs: [
+    {
+      kind: 'data',
+      description: 'Zlecenie, pliki, zbiór, próba, pozycje testu i decyzje biegłego',
+      schema: { type: 'object', required: WORKPAPER_KEYS, properties: Object.fromEntries(WORKPAPER_KEYS.map((key) => [key, {}])) },
+    },
+  ],
+  parameters: NO_PARAMETERS,
+  result: {
+    type: 'object',
+    required: ['version', 'sha256', 'size', 'base64'],
+    properties: { version: { type: 'string' }, sha256: { type: 'string' }, size: { type: 'integer', minimum: 0 }, base64: { type: 'string' } },
+  },
+  run: (_parameters, inputs) => {
+    const result = exportWorkpaper((inputs[0] as { readonly value: WorkpaperInput }).value);
+    if (!result.ok) return Promise.resolve(result);
+    const { version, sha256, bytes } = result.value;
+    return Promise.resolve(ok({ version, sha256, size: bytes.length, base64: toBase64(bytes) }));
+  },
+};
+
+const BASE64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+
+/** Base64 bez `btoa` i `Buffer`: silnik nie zależy od przeglądarki ani od Node. */
+function toBase64(bytes: Uint8Array): string {
+  const out: string[] = [];
+  for (let i = 0; i < bytes.length; i += 3) {
+    const [a, b, c] = [bytes[i]!, bytes[i + 1] ?? 0, bytes[i + 2] ?? 0];
+    const n = (a << 16) | (b << 8) | c;
+    const chars = [n >> 18, (n >> 12) & 63, (n >> 6) & 63, n & 63].map((k) => BASE64[k]!);
+    out.push(chars.slice(0, Math.min(4, bytes.length - i + 1)).join('').padEnd(4, '='));
+  }
+  return out.join('');
+}
+
 /** Rejestr z narzędziami silnika (AC-36). Następne moduły dopisują tu swoje narzędzia. */
 export function createEngineRegistry(): ToolRegistry {
   const registry = new ToolRegistry();
@@ -685,5 +728,6 @@ export function createEngineRegistry(): ToolRegistry {
   registry.register(matchDocumentsTool);
   registry.register(compareDocumentsTool);
   registry.register(misstatementsTool);
+  registry.register(workpaperTool);
   return registry;
 }

@@ -46,4 +46,5 @@
 | Zamknięcie pozycji | `Closure` | Rozstrzygnięcie pozycji bez dowodu: `alternative-procedure` (opis i dowód) albo `full-misstatement` (zniekształcenie w pełnej kwocie zapisu); AC-66 |
 | Podsumowanie zniekształceń | `summarizeMisstatements` / `MisstatementSummary` | Sumy z decyzji jak w zakładce „Zniekształcenia” arkusza: razem, od progu, poniżej progu, niewyjaśnione |
 | Sygnał istotności | `MaterialitySignal` | \|od progu\| > istotność wykonawcza; \|od progu\| + niewyjaśnione > istotność ogólna. Sygnał, nie wniosek (AC-31) |
+| Arkusz roboczy | `exportWorkpaper` / `WorkpaperItem` | Plik Excel: zakładki Zlecenie, Test, Zniekształcenia jak we wzorze oraz Pliki źródłowe i Próba; `W` z decyzji, `X` i sumy jak w `summarizeMisstatements` (AC-32) |
 | Wpis ręczny | `manual` | Wartość pola wpisana przez biegłego (`enterFieldManually`); walidowana jak reguła i oznaczona |
