@@ -18,7 +18,7 @@ export interface Engagement {
   readonly clearlyTrivialThreshold: Gr;
 }
 
-export type SourceFileKind = 'jpk-kr' | 'jpk-kr-pd' | 'excel' | 'pdf';
+export type SourceFileKind = 'jpk-kr' | 'jpk-kr-pd' | 'excel' | 'pdf' | 'ksef-xml';
 
 export interface SourceFile {
   readonly name: string;
@@ -94,7 +94,11 @@ export interface DocumentField<T> {
   readonly rawText: string | null;
   readonly page: number | null;
   readonly position: FieldPosition | null;
+  /** Ścieżka elementu XML (faktura KSeF); kilka ścieżek łączy „ + ”. `null` dla PDF i wartości spoza treści pliku. */
+  readonly xmlPath: string | null;
   readonly rule: string;
+  /** Wartość wyliczona z innych pól (np. kwota razy kurs), a nie odczytana wprost. */
+  readonly computed: boolean;
   readonly missingReason: string | null;
   readonly manual: boolean;
 }

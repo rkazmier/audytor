@@ -4,6 +4,7 @@ import type { JournalEntry } from '../core/types';
 import { importExcel } from '../import-excel/import-excel';
 import { EXCEL_FIELDS, type MappingProfile } from '../import-excel/mapping';
 import { importJpkKr, importJpkKrPd } from '../import-jpk/jpk-kr';
+import { KSEF_XML_VERSION, readKsefInvoice } from '../ksef/ksef-xml';
 import { combineSamples } from '../sampling/combine';
 import { INVOICE_FIELDS, INVOICE_FIELDS_VERSION, ruleFieldExtractor } from '../pdf/invoice-fields';
 import { PDF_TEXT_VERSION, readPdfText, type PdfText } from '../pdf/pdf-text';
@@ -174,12 +175,14 @@ const pdfTextTool: Tool = {
 
 const DOCUMENT_FIELD: JsonSchema = {
   type: 'object',
-  required: ['value', 'rawText', 'page', 'position', 'rule', 'missingReason', 'manual'],
+  required: ['value', 'rawText', 'page', 'position', 'xmlPath', 'rule', 'computed', 'missingReason', 'manual'],
   properties: {
     rawText: { type: ['string', 'null'] },
     page: { type: ['integer', 'null'], minimum: 1 },
     position: { type: ['object', 'null'] },
+    xmlPath: { type: ['string', 'null'] },
     rule: { type: 'string', minLength: 1 },
+    computed: { type: 'boolean' },
     missingReason: { type: ['string', 'null'] },
     manual: { type: 'boolean' },
   },
@@ -213,6 +216,41 @@ const invoiceFieldsTool: Tool = {
     },
   },
   run: (_parameters, inputs) => ruleFieldExtractor.extract((inputs[0] as { readonly value: PdfText }).value).then(ok),
+};
+
+const ksefXmlTool: Tool = {
+  name: 'ksef-xml',
+  version: KSEF_XML_VERSION,
+  description:
+    'Czyta fakturę XML FA(3) z pliku (bez połączenia z KSeF): numer, daty, NIP nabywcy, walutę, kwoty netto, numer faktury korygowanej; numer KSeF z nazwy pliku.',
+  inputs: [{ kind: 'file', description: 'Plik XML faktury FA(3)' }],
+  parameters: NO_PARAMETERS,
+  result: {
+    type: 'object',
+    required: ['file', 'readable', 'fields', 'extractor', 'notes'],
+    properties: {
+      readable: { type: 'boolean' },
+      fields: {
+        type: 'object',
+        required: [...INVOICE_FIELDS],
+        additionalProperties: false,
+        properties: Object.fromEntries(INVOICE_FIELDS.map((field) => [field, DOCUMENT_FIELD])),
+      },
+      extractor: { type: 'object', required: ['name', 'version'] },
+      notes: {
+        type: 'array',
+        items: {
+          type: 'object',
+          required: ['code', 'severity', 'message'],
+          properties: { code: { enum: ['ksef-checksum', 'not-confirmed-in-ksef'] }, severity: { enum: ['warning', 'info'] } },
+        },
+      },
+    },
+  },
+  run: async (_parameters, inputs) => {
+    const file = fileOf(inputs);
+    return readKsefInvoice(await readAll(file), { fileName: file.name });
+  },
 };
 
 const ledgerControlTool: Tool = {
@@ -353,5 +391,6 @@ export function createEngineRegistry(): ToolRegistry {
   registry.register(revenueSampleTool);
   registry.register(pdfTextTool);
   registry.register(invoiceFieldsTool);
+  registry.register(ksefXmlTool);
   return registry;
 }

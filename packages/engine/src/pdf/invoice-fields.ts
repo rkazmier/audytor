@@ -236,7 +236,9 @@ export function enterFieldManually<K extends InvoiceFieldName>(
     rawText,
     page: at?.page ?? null,
     position: at?.position ?? null,
+    xmlPath: null,
     rule: 'wpis ręczny',
+    computed: false,
     missingReason: null,
     manual: true,
   };
@@ -345,11 +347,11 @@ function resolve<T>(found: Found, kind: LabelKind, notFound?: string): DocumentF
     const searched = LABELS[kind].map((text) => `„${text}”`).join(', ');
     return missing(label, found.unreadable[0] ?? notFound ?? `Nie znaleziono na dokumencie (szukane etykiety: ${searched}).`);
   }
-  return { value: only.value as T, rawText: only.raw, page: only.page, position: only.position, rule: only.rule, missingReason: null, manual: false };
+  return { value: only.value as T, rawText: only.raw, page: only.page, position: only.position, xmlPath: null, rule: only.rule, computed: false, missingReason: null, manual: false };
 }
 
 function missing<T>(label: string, reason: string): DocumentField<T> {
-  return { value: null, rawText: null, page: null, position: null, rule: `etykieta „${label}”`, missingReason: reason, manual: false };
+  return { value: null, rawText: null, page: null, position: null, xmlPath: null, rule: `etykieta „${label}”`, computed: false, missingReason: reason, manual: false };
 }
 
 /** Prostokąt znaków `[start, end)` wiersza: suma części fragmentów, proporcjonalnie do liczby znaków. */
