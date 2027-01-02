@@ -5,7 +5,8 @@ import { importExcel } from '../import-excel/import-excel';
 import { EXCEL_FIELDS, type MappingProfile } from '../import-excel/mapping';
 import { importJpkKr, importJpkKrPd } from '../import-jpk/jpk-kr';
 import { combineSamples } from '../sampling/combine';
-import { PDF_TEXT_VERSION, readPdfText } from '../pdf/pdf-text';
+import { INVOICE_FIELDS, INVOICE_FIELDS_VERSION, ruleFieldExtractor } from '../pdf/invoice-fields';
+import { PDF_TEXT_VERSION, readPdfText, type PdfText } from '../pdf/pdf-text';
 import { buildPopulation } from '../sampling/population';
 import type { SampleMethod, SampleMethodName } from '../sampling/sampling';
 import type { JsonSchema } from './json-schema';
@@ -171,6 +172,49 @@ const pdfTextTool: Tool = {
   },
 };
 
+const DOCUMENT_FIELD: JsonSchema = {
+  type: 'object',
+  required: ['value', 'rawText', 'page', 'position', 'rule', 'missingReason', 'manual'],
+  properties: {
+    rawText: { type: ['string', 'null'] },
+    page: { type: ['integer', 'null'], minimum: 1 },
+    position: { type: ['object', 'null'] },
+    rule: { type: 'string', minLength: 1 },
+    missingReason: { type: ['string', 'null'] },
+    manual: { type: 'boolean' },
+  },
+};
+
+const invoiceFieldsTool: Tool = {
+  name: 'invoice-fields',
+  version: INVOICE_FIELDS_VERSION,
+  description:
+    'Odczytuje pola faktury z tekstu PDF regułami (etykiety): numer, daty, NIP nabywcy, walutę, kwoty netto, numer KSeF i numer faktury korygowanej. Pole niepewne zostaje puste z powodem.',
+  inputs: [
+    {
+      kind: 'data',
+      description: 'Tekst z PDF (wynik narzędzia pdf-text)',
+      schema: { type: 'object', required: ['source', 'readable', 'detail', 'pages'], properties: { pages: { type: 'array' } } },
+    },
+  ],
+  parameters: NO_PARAMETERS,
+  result: {
+    type: 'object',
+    required: ['file', 'readable', 'fields', 'extractor'],
+    properties: {
+      readable: { type: 'boolean' },
+      fields: {
+        type: 'object',
+        required: [...INVOICE_FIELDS],
+        additionalProperties: false,
+        properties: Object.fromEntries(INVOICE_FIELDS.map((field) => [field, DOCUMENT_FIELD])),
+      },
+      extractor: { type: 'object', required: ['name', 'version'] },
+    },
+  },
+  run: (_parameters, inputs) => ruleFieldExtractor.extract((inputs[0] as { readonly value: PdfText }).value).then(ok),
+};
+
 const ledgerControlTool: Tool = {
   name: 'ledger-control',
   version: '1.0.0',
@@ -308,5 +352,6 @@ export function createEngineRegistry(): ToolRegistry {
   registry.register(ledgerControlTool);
   registry.register(revenueSampleTool);
   registry.register(pdfTextTool);
+  registry.register(invoiceFieldsTool);
   return registry;
 }
