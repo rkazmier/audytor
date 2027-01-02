@@ -237,6 +237,28 @@ describe('LedgerStep', () => {
     expect(worker.sent.filter((m) => m.type === 'import-ledger')).toHaveLength(2);
   });
 
+  it('AC-75: a period changed while reading reruns the import; the stale result is never ready', async () => {
+    const { page, worker, settle, fixture } = await render();
+    fixture.componentRef.setInput('periodStart', '2025-01-01');
+    fixture.componentRef.setInput('periodEnd', '2025-12-31');
+    await settle();
+    worker.finish({ type: 'ledger-imported', ledger: summary(incomplete) });
+    await settle();
+
+    const imports = worker.sent.filter((m) => m.type === 'import-ledger');
+    expect(imports).toHaveLength(2);
+    expect(imports[1]).toMatchObject({ period: { start: '2025-01-01', end: '2025-12-31' } });
+    expect(page.querySelector('progress')).not.toBeNull();
+    expect(page.textContent).not.toContain('Suma kontrolna');
+
+    button(page, 'Przerwij').click();
+    expect(worker.sent.at(-1)).toEqual({ type: 'abort-import', id: imports[1]!.id });
+    worker.finish({ type: 'import-failed', error: { code: 'aborted' } });
+    await settle();
+    expect(page.textContent).toContain('Wczytywanie przerwane');
+    expect(page.querySelector('.history')).toBeNull();
+  });
+
   it('a passed control needs no decision', async () => {
     const { page, worker, settle } = await render();
     worker.finish({ type: 'ledger-imported', ledger: summary({ ...notChecked, checks: [passed('line-count')], result: 'passed' }) });

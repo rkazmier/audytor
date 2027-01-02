@@ -119,7 +119,12 @@ export class LedgerStep {
     try {
       const response = await job.response;
       if (response.type === 'ledger-imported' && body.type !== 'read-workbook') {
-        this.state.set({ kind: 'ready', ledger: response.ledger, decision: null, file, body });
+        const period = this.period();
+        // Okres zmieniony w trakcie wczytywania: wynik dla starego okresu nie może być gotowy (AC-75).
+        // Nikt go nie widział ani nie zatwierdził, więc nie trafia do historii; kontrolę powtarzamy od razu.
+        // Czekamy na nowe wczytanie, żeby `finally` nie wyzerował jego przerwania.
+        if (samePeriod(body.period, period)) this.state.set({ kind: 'ready', ledger: response.ledger, decision: null, file, body });
+        else await this.run(file, { ...body, period }, fail);
       }
       else if (response.type === 'workbook-read') this.state.set({ kind: 'mapping', file, sheets: response.sheets, error: null });
       else if (response.type === 'import-failed' && response.error.code === 'aborted') this.state.set({ kind: 'aborted' });
