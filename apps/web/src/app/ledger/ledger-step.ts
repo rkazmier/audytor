@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import {
   proceedAfterControl,
   type ControlOverride,
@@ -55,6 +55,9 @@ export class LedgerStep {
   /** Okres zlecenia: porównanie z okresem pliku (AC-73), a dla Excela z datami księgowania (AC-74). */
   readonly periodStart = input.required<string>();
   readonly periodEnd = input.required<string>();
+  /** Księgi, na których można oprzeć próbę (kontrola zaliczona albo decyzja biegłego); `null` w pozostałych stanach. */
+  readonly ready = output<LedgerSummary | null>();
+  readonly next = output<void>();
   protected readonly t = pl;
   protected readonly state = signal<State>({ kind: 'empty' });
   protected readonly history = signal<readonly ControlHistoryEntry[]>([]);
@@ -73,6 +76,11 @@ export class LedgerStep {
     effect(() => {
       const period = this.period();
       untracked(() => this.recheck(period));
+    });
+    effect(() => {
+      const s = this.state();
+      const usable = s.kind === 'ready' && (s.ledger.report.result === 'passed' || s.decision !== null) ? s.ledger : null;
+      untracked(() => this.ready.emit(usable));
     });
   }
 

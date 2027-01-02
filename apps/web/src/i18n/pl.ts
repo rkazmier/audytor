@@ -8,6 +8,7 @@ import type {
   LedgerCheckId,
   NotCheckedReason,
   SkipReason,
+  Thresholds,
 } from '@audytor/engine';
 
 const NBSP = ' ';
@@ -30,6 +31,10 @@ export function formatGr(gr: number): string {
 const amounts = (f: ControlFinding, left: string, right: string): string =>
   `${left}: ${formatGr(f.expected ?? 0)}, ${right}: ${formatGr(f.actual ?? 0)}, różnica ${formatGr(f.differenceGr ?? 0)}.`;
 
+/** Forma „pozycja / pozycje / pozycji” dla liczby (1, 2–4 poza 12–14, reszta). */
+const items = (n: number): string =>
+  n === 1 ? 'pozycja' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'pozycje' : 'pozycji';
+
 const range = (p: DatePeriod): string => `${p.start} – ${p.end}`;
 
 /** Pola zapisu w mapowaniu kolumn Excela. */
@@ -51,7 +56,14 @@ const fields = {
   description: 'Opis',
 } satisfies Record<ExcelField, string>;
 
+const thresholdNames = {
+  overallMateriality: 'Istotność ogólna',
+  performanceMateriality: 'Istotność wykonawcza',
+  clearlyTrivialThreshold: 'Próg błędów jawnie nieistotnych',
+} satisfies Record<keyof Thresholds, string>;
+
 export const pl = {
+  money: formatGr,
   app: {
     name: 'Audytor',
     skipToContent: 'Przejdź do treści',
@@ -243,12 +255,51 @@ export const pl = {
     justificationRequired: 'Wpisz uzasadnienie. Bez niego nie można przejść dalej.',
     save: 'Zatwierdź decyzję',
     saved: (by: string, at: string) => `Decyzja zatwierdzona: ${by}, ${at}.`,
-    nextLater: 'Krok „Przychody i próba” pojawi się w kolejnej wersji.',
+    next: 'Dalej: przychody i próba',
     rechecked:
       'Okres zlecenia się zmienił, więc kontrola została wykonana ponownie. Poprzedni wynik i decyzja są nieważne i zostały w historii.',
     historyTitle: (n: number) => `Historia kontroli (${n})`,
     historyEntry: (file: string, period: DatePeriod, result: string) =>
       `${file}, okres zlecenia ${range(period)}: ${result}. Unieważniony zmianą okresu zlecenia.`,
     historyNoDecision: 'Bez decyzji biegłego.',
+  },
+  revenue: {
+    title: 'Przychody i próba',
+    accountsTitle: 'Konta przychodów',
+    accountsHint: {
+      zois: 'Konta z zestawienia obrotów i sald (ZOiS) w pliku ksiąg. Zaznacz konta przychodów; system ich nie wybiera.',
+      entries: 'Plik nie ma zestawienia obrotów i sald, więc obroty policzono z zapisów. Zaznacz konta przychodów; system ich nie wybiera.',
+    },
+    account: 'Konto',
+    debit: 'Obroty Winien',
+    credit: 'Obroty Ma',
+    noAccounts: 'Nie wybrano kont. Zaznacz co najmniej jedno konto przychodów.',
+    population: (count: number, entries: number, sum: number) =>
+      `Zbiór: ${count} ${items(count)} w ${entries} ${entries === 1 ? 'zapisie' : 'zapisach'}, razem ${formatGr(sum)}.`,
+    workerError: 'Silnik nie policzył zbioru. Wczytaj księgi ponownie w kroku „Księgi”.',
+    statementTitle: 'Zgodność zbioru ze sprawozdaniem',
+    statementAmount: 'Kwota przychodów ze sprawozdania',
+    statementHint: 'W złotych, np. 7 236 646,34. Bez kwoty wynik to „niesprawdzone”.',
+    amountInvalid: 'Nieczytelna kwota. Wpisz ją w złotych, np. 7 236 646,34.',
+    itemCount: 'Pozycje',
+    sum: 'Suma (Ma minus Winien)',
+    accountsSum: 'Razem wybrane konta',
+    statement: 'Sprawozdanie',
+    difference: 'Różnica (sprawozdanie minus konta)',
+    notEntered: 'nie wpisano',
+    result: {
+      passed: 'Zaliczone: wybrane konta składają się na kwotę ze sprawozdania.',
+      failed: 'Niezaliczone: wybrane konta nie składają się na kwotę ze sprawozdania. Dalsza praca wymaga Twojej decyzji z uzasadnieniem.',
+      'not-checked': 'Niesprawdzone: nie wpisano kwoty ze sprawozdania. Dalsza praca wymaga Twojej decyzji z uzasadnieniem.',
+    },
+    justificationHint: 'Np. z czego wynika różnica i dlaczego wybrane konta mogą być podstawą próby.',
+    thresholdsTitle: 'Progi istotności zlecenia',
+    thresholdsHint: 'Kwoty w złotych ustala biegły. System ich nie liczy.',
+    thresholds: thresholdNames,
+    thresholdInvalid: 'Wpisz kwotę w złotych, nie mniejszą niż 0,00, np. 150 000,00.',
+    saveThresholds: 'Zapisz progi',
+    thresholdsSaved: (t: Thresholds) =>
+      `Progi zapisane. ${(Object.keys(thresholdNames) as (keyof Thresholds)[]).map((k) => `${thresholdNames[k]}: ${formatGr(t[k])}`).join('; ')}.`,
+    samplingLater: 'Dobór próby pojawi się w kolejnej wersji.',
   },
 } as const;

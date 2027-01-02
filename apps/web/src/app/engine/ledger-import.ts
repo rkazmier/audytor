@@ -4,13 +4,18 @@
  * i obsługujemy przerwanie. Odpowiedź zawiera podsumowanie zamiast całych ksiąg.
  */
 import {
+  addGr,
+  buildPopulation,
   controlLedger,
+  reconcileStatement,
   importExcel,
   importJpk,
   proposeMapping,
   readWorkbook,
   type DatePeriod,
   type ExcelImportError,
+  type Gr,
+  type JournalEntry,
   type JpkImportError,
   type LedgerControlReport,
   type LedgerHeader,
@@ -19,6 +24,7 @@ import {
   type SheetRow,
   type SkippedRow,
   type SourceFile,
+  type StatementReconciliation,
 } from '@audytor/engine';
 
 /** Część `File` potrzebna do odczytu; `File` i `Blob` z nazwą ją spełniają. */
@@ -45,7 +51,21 @@ export type LedgerRequest =
       /** Okres zlecenia: arkusz nie podaje okresu ksiąg, więc z nim porównujemy daty księgowania (AC-74). */
       readonly period: DatePeriod;
     }
-  | { readonly type: 'abort-import'; readonly id: number };
+  | { readonly type: 'abort-import'; readonly id: number }
+  | {
+      /** Zbiór z wybranych kont ostatnio wczytanych ksiąg i zgodność ze sprawozdaniem (AC-12, AC-56 – AC-59). */
+      readonly type: 'reconcile-revenue';
+      readonly id: number;
+      readonly accounts: readonly string[];
+      readonly statementAmount: Gr | null;
+    };
+
+/** Konto do wyboru: obroty z ZOiS w pliku albo, gdy pliku bez ZOiS (Excel), policzone z zapisów. */
+export interface AccountTurnover {
+  readonly account: string;
+  readonly turnoverDebit: Gr;
+  readonly turnoverCredit: Gr;
+}
 
 export interface LedgerSummary {
   readonly source: SourceFile;
@@ -56,6 +76,16 @@ export interface LedgerSummary {
   readonly report: LedgerControlReport;
   /** Wiersze arkusza pominięte z powodem (AC-7); puste dla JPK. */
   readonly skippedRows: readonly SkippedRow[];
+  readonly accounts: readonly AccountTurnover[];
+  readonly accountsSource: 'zois' | 'entries';
+}
+
+/** Zbiór bez pozycji (do podglądu wystarczą liczby) i wynik zgodności ze sprawozdaniem. */
+export interface RevenueResult {
+  readonly itemCount: number;
+  readonly entryCount: number;
+  readonly sum: Gr;
+  readonly reconciliation: StatementReconciliation;
 }
 
 /** Arkusz do kreatora mapowania: pierwsze wiersze i propozycja z nagłówków. */
@@ -74,18 +104,29 @@ export type LedgerResponse =
   | { readonly type: 'ledger-imported'; readonly id: number; readonly ledger: LedgerSummary }
   | { readonly type: 'import-failed'; readonly id: number; readonly error: JpkImportError }
   | { readonly type: 'workbook-read'; readonly id: number; readonly sheets: readonly SheetPreview[] }
-  | { readonly type: 'excel-failed'; readonly id: number; readonly error: ExcelImportError };
+  | { readonly type: 'excel-failed'; readonly id: number; readonly error: ExcelImportError }
+  | { readonly type: 'revenue-reconciled'; readonly id: number; readonly revenue: RevenueResult }
+  | { readonly type: 'no-ledger'; readonly id: number };
 
 export function isLedgerRequest(data: unknown): data is LedgerRequest {
   if (typeof data !== 'object' || data === null) return false;
   const type = (data as { type?: unknown }).type;
-  return type === 'import-ledger' || type === 'read-workbook' || type === 'import-excel' || type === 'abort-import';
+  return type === 'import-ledger' || type === 'read-workbook' || type === 'import-excel' || type === 'abort-import' || type === 'reconcile-revenue';
 }
 
 /** Zwraca obsługę komunikatów `LedgerRequest`; odpowiedzi trafiają do `post`. */
 export function createLedgerImportHandler(post: (message: LedgerResponse) => void): (request: LedgerRequest) => void {
   const running = new Map<number, { aborted: boolean }>();
+  /** Zapisy ostatnio wczytanych ksiąg; zbiór budujemy w Workerze, żeby nie przesyłać całych ksiąg. */
+  let entries: readonly JournalEntry[] | null = null;
   return (request) => {
+    if (request.type === 'reconcile-revenue') {
+      if (entries === null) return post({ type: 'no-ledger', id: request.id });
+      const population = buildPopulation(entries, request.accounts);
+      const reconciliation = reconcileStatement(population, request.statementAmount);
+      const revenue = { itemCount: population.items.length, entryCount: population.entryCount, sum: population.sum, reconciliation };
+      return post({ type: 'revenue-reconciled', id: request.id, revenue });
+    }
     if (request.type === 'abort-import') {
       const signal = running.get(request.id);
       if (signal) signal.aborted = true;
@@ -99,7 +140,10 @@ export function createLedgerImportHandler(post: (message: LedgerResponse) => voi
         (bytes) => {
           running.delete(id);
           if (bytes === null) return post({ type: 'import-failed', id, error: { code: 'aborted' } });
-          post(request.type === 'read-workbook' ? previewWorkbook(id, bytes) : excelLedger(request, bytes));
+          if (request.type === 'read-workbook') return post(previewWorkbook(id, bytes));
+          const response = excelLedger(request, bytes);
+          if (response.type === 'ledger-imported') entries = response.entries;
+          post(response.message);
         },
       );
       return;
@@ -113,6 +157,7 @@ export function createLedgerImportHandler(post: (message: LedgerResponse) => voi
       running.delete(id);
       if (!result.ok) return post({ type: 'import-failed', id, error: result.error });
       const ledger = result.value;
+      entries = ledger.entries;
       post({
         type: 'ledger-imported',
         id,
@@ -123,6 +168,8 @@ export function createLedgerImportHandler(post: (message: LedgerResponse) => voi
           lineRecords: ledger.lineRecords,
           report: controlLedger(ledger, request.period),
           skippedRows: [],
+          accounts: ledger.accounts.map(({ account, turnoverDebit, turnoverCredit }) => ({ account, turnoverDebit, turnoverCredit })),
+          accountsSource: 'zois',
         },
       });
     });
@@ -142,10 +189,13 @@ function previewWorkbook(id: number, bytes: Uint8Array): LedgerResponse {
 }
 
 /** Arkusz nie ma sum kontrolnych, obrotów kont ani okresu: te kontrole są „niesprawdzone” (AC-11, AC-74). */
-function excelLedger(request: Extract<LedgerRequest, { type: 'import-excel' }>, bytes: Uint8Array): LedgerResponse {
+function excelLedger(
+  request: Extract<LedgerRequest, { type: 'import-excel' }>,
+  bytes: Uint8Array,
+): { type: 'ledger-imported'; entries: readonly JournalEntry[]; message: LedgerResponse } | { type: 'failed'; message: LedgerResponse } {
   const { id, file, profile, period } = request;
   const result = importExcel(bytes, { fileName: file.name, profile });
-  if (!result.ok) return { type: 'excel-failed', id, error: result.error };
+  if (!result.ok) return { type: 'failed', message: { type: 'excel-failed', id, error: result.error } };
   const ledger = result.value;
   const report = controlLedger(
     {
@@ -160,7 +210,22 @@ function excelLedger(request: Extract<LedgerRequest, { type: 'import-excel' }>, 
     period,
   );
   const summary = { source: ledger.source, header: null, entryCount: ledger.entries.length, lineRecords: ledger.lineRecords };
-  return { type: 'ledger-imported', id, ledger: { ...summary, report, skippedRows: ledger.skippedRows } };
+  const ledgerSummary = { ...summary, report, skippedRows: ledger.skippedRows, accounts: turnovers(ledger.entries), accountsSource: 'entries' as const };
+  return { type: 'ledger-imported', entries: ledger.entries, message: { type: 'ledger-imported', id, ledger: ledgerSummary } };
+}
+
+/** Obroty kont policzone z zapisów, w kolejności numerów kont; tylko do wyboru kont, nie do kontroli. */
+function turnovers(entries: readonly JournalEntry[]): AccountTurnover[] {
+  const sums = new Map<string, { debit: Gr[]; credit: Gr[] }>();
+  for (const line of entries.flatMap((entry) => entry.lines)) {
+    const sum = sums.get(line.account) ?? { debit: [], credit: [] };
+    sum.debit.push(line.debit);
+    sum.credit.push(line.credit);
+    sums.set(line.account, sum);
+  }
+  return [...sums]
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([account, sum]) => ({ account, turnoverDebit: addGr(...sum.debit), turnoverCredit: addGr(...sum.credit) }));
 }
 
 /** Cały plik w pamięci, z postępem; `null` po przerwaniu. */

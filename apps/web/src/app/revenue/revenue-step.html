@@ -1,0 +1,165 @@
+@let l = ledger();
+<h1 class="title">{{ t.revenue.title }}</h1>
+
+<h2 class="section-title" id="accounts-title">{{ t.revenue.accountsTitle }}</h2>
+<p class="hint">{{ t.revenue.accountsHint[l.accountsSource] }}</p>
+<div class="table-wrap accounts">
+  <table class="table" aria-labelledby="accounts-title">
+    <thead>
+      <tr>
+        <th scope="col">{{ t.revenue.account }}</th>
+        <th scope="col" class="num">{{ t.revenue.debit }}</th>
+        <th scope="col" class="num">{{ t.revenue.credit }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (a of l.accounts; track a.account) {
+        <tr>
+          <th scope="row">
+            <!-- Pole i numer konta w jednej etykiecie: cała komórka jest celem kliknięcia. -->
+            <label class="pick" translate="no">
+              <input
+                type="checkbox"
+                [id]="'account-' + a.account"
+                [checked]="selected().includes(a.account)"
+                (change)="toggle(a.account, $event)"
+              />
+              {{ a.account }}
+            </label>
+          </th>
+          <td class="num tabular">{{ t.money(a.turnoverDebit) }}</td>
+          <td class="num tabular">{{ t.money(a.turnoverCredit) }}</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>
+
+<div role="status" aria-live="polite">
+  @if (failure()) {
+    <p class="status status-failed">{{ t.revenue.workerError }}</p>
+  } @else if (revenue(); as r) {
+    <p class="tabular">{{ t.revenue.population(r.itemCount, r.entryCount, r.sum) }}</p>
+  } @else {
+    <p class="hint">{{ t.revenue.noAccounts }}</p>
+  }
+</div>
+
+<h2 class="section-title" id="statement-title">{{ t.revenue.statementTitle }}</h2>
+<div class="field">
+  <label for="statement-amount">{{ t.revenue.statementAmount }}</label>
+  <input
+    id="statement-amount"
+    class="input tabular"
+    name="statementAmount"
+    inputmode="decimal"
+    autocomplete="off"
+    [value]="amountText()"
+    (change)="amountChanged($event)"
+    [attr.aria-invalid]="amountError() ? 'true' : null"
+    aria-describedby="statement-amount-note"
+  />
+  <p class="{{ amountError() ? 'field-error' : 'field-hint' }}" id="statement-amount-note" aria-live="polite">
+    {{ amountError() ? t.revenue.amountInvalid : t.revenue.statementHint }}
+  </p>
+</div>
+
+@if (revenue() && current(); as c) {
+  @let rec = c.reconciliation;
+  <p class="status status-{{ rec.result }}">
+    <span aria-hidden="true">{{ rec.result === 'passed' ? '✓' : rec.result === 'failed' ? '✕' : '?' }}</span>
+    {{ t.revenue.result[rec.result] }}
+  </p>
+  <div class="table-wrap reconciliation">
+    <table class="table" aria-labelledby="statement-title">
+      <thead>
+        <tr>
+          <th scope="col">{{ t.revenue.account }}</th>
+          <th scope="col" class="num">{{ t.revenue.itemCount }}</th>
+          <th scope="col" class="num">{{ t.revenue.sum }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (a of rec.accounts; track a.account) {
+          <tr>
+            <th scope="row" translate="no">{{ a.account }}</th>
+            <td class="num tabular">{{ a.itemCount }}</td>
+            <td class="num tabular">{{ t.money(a.sum) }}</td>
+          </tr>
+        }
+        <tr class="total">
+          <th scope="row" colspan="2">{{ t.revenue.accountsSum }}</th>
+          <td class="num tabular">{{ t.money(rec.accountsSum) }}</td>
+        </tr>
+        <tr>
+          <th scope="row" colspan="2">{{ t.revenue.statement }}</th>
+          <td class="num tabular">{{ rec.statementAmount === null ? t.revenue.notEntered : t.money(rec.statementAmount) }}</td>
+        </tr>
+        <tr class="total">
+          <th scope="row" colspan="2">{{ t.revenue.difference }}</th>
+          <td class="num tabular">{{ rec.difference === null ? t.revenue.notEntered : t.money(rec.difference) }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  @if (rec.result !== 'passed') {
+    <h2 class="section-title">{{ t.control.decisionTitle }}</h2>
+    @if (c.override; as decision) {
+      <p class="status status-passed">{{ t.control.saved(decision.by, decision.at) }}</p>
+      <p class="quote">{{ decision.justification }}</p>
+    } @else {
+      <form novalidate (submit)="decide($event)">
+        <div class="field">
+          <label for="statement-justification">{{ t.control.justification }}</label>
+          <textarea
+            id="statement-justification"
+            class="input"
+            name="justification"
+            [value]="justification()"
+            (input)="typed($event)"
+            [attr.aria-invalid]="decisionError() ? 'true' : null"
+            aria-describedby="statement-justification-note"
+          ></textarea>
+          <p class="{{ decisionError() ? 'field-error' : 'field-hint' }}" id="statement-justification-note">
+            {{ decisionError() ?? t.revenue.justificationHint }}
+          </p>
+        </div>
+        <button class="btn btn-primary" type="submit">{{ t.control.save }}</button>
+      </form>
+    }
+  }
+}
+
+<h2 class="section-title" id="thresholds-title">{{ t.revenue.thresholdsTitle }}</h2>
+<p class="hint">{{ t.revenue.thresholdsHint }}</p>
+<form class="thresholds" novalidate aria-labelledby="thresholds-title" (submit)="saveThresholds($event)">
+  @for (key of thresholdKeys; track key) {
+    @let error = thresholdErrors()[key];
+    <div class="field">
+      <label [for]="'threshold-' + key">{{ t.revenue.thresholds[key] }}</label>
+      <input
+        class="input tabular"
+        [id]="'threshold-' + key"
+        [name]="key"
+        inputmode="decimal"
+        autocomplete="off"
+        [value]="thresholdText()[key]"
+        (input)="thresholdTyped(key, $event)"
+        [attr.aria-invalid]="error ? 'true' : null"
+        [attr.aria-describedby]="error ? 'threshold-' + key + '-error' : null"
+      />
+      @if (error) {
+        <p class="field-error" [id]="'threshold-' + key + '-error'">{{ t.revenue.thresholdInvalid }}</p>
+      }
+    </div>
+  }
+  <button class="btn" type="submit">{{ t.revenue.saveThresholds }}</button>
+</form>
+<div role="status" aria-live="polite">
+  @if (thresholds(); as th) {
+    <p class="status status-passed tabular">{{ t.revenue.thresholdsSaved(th) }}</p>
+  }
+</div>
+
+<p class="hint next">{{ t.revenue.samplingLater }}</p>

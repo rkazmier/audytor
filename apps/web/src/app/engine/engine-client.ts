@@ -32,7 +32,7 @@ export class EngineClient {
 
   /** Wczytanie ksiąg (JPK, skoroszyt, import Excela): postęp trafia do `onProgress`, `abort` przerywa odczyt. */
   importLedger(
-    body: RequestBody<Exclude<LedgerRequest, { type: 'abort-import' }>>,
+    body: RequestBody<Exclude<LedgerRequest, { type: 'abort-import' | 'reconcile-revenue' }>>,
     onProgress: (progress: Progress) => void,
   ): { response: Promise<WorkerResponse>; abort: () => void } {
     const { id, response } = this.send(body, onProgress);

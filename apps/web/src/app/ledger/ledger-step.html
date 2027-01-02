@@ -146,7 +146,7 @@
     }
   }
   @if (report.result === 'passed' || s.decision) {
-    <p class="hint next">{{ t.control.nextLater }}</p>
+    <button class="btn btn-primary next" type="button" (click)="next.emit()">{{ t.control.next }}</button>
   }
 }
 
