@@ -36,4 +36,6 @@
 | Wiersz tekstu / fragment | `TextLine` / `TextFragment` | Tekst PDF złożony w wiersz po pokryciu w pionie; fragment ma stronę, położenie i wielkość czcionki |
 | Odczyt pól faktury | `FieldExtractor` | Zamienia tekst PDF na pola faktury; w etapie 1 reguły etykiet (`ruleFieldExtractor`, słownik `LABELS`) |
 | Pole dokumentu | `DocumentField` | Wartość z surowym tekstem, stroną, położeniem i regułą; pole niepewne jest puste z powodem (`missingReason`) |
+| Faktura do porównania | `InvoiceRecord` | Jeden dokument z plikiem XML, PDF albo obydwoma (`linkDocuments`); wartości z XML, różnice plików w `differences` |
+| NIP sprzedawcy | `sellerTaxId` | Z `Podmiot1` w XML i z kolumny „Sprzedawca” w PDF; łączy pliki bez numeru KSeF |
 | Wpis ręczny | `manual` | Wartość pola wpisana przez biegłego (`enterFieldManually`); walidowana jak reguła i oznaczona |
