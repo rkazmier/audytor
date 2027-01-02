@@ -74,7 +74,8 @@ export interface AccountBalance {
 
 export interface Sample {
   readonly method: string;
-  readonly parameters: Readonly<Record<string, string | number>>;
+  /** Parametry metody w postaci JSON (np. ziarno, interwał, reguła), zapisane razem z próbą. */
+  readonly parameters: Readonly<Record<string, unknown>>;
   readonly algorithmVersion: string;
   readonly selectedKeys: readonly string[];
 }

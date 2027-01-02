@@ -64,6 +64,7 @@ describe('tool registry (SPEC-002)', () => {
       'import-jpk-kr-pd',
       'import-excel',
       'ledger-control',
+      'revenue-sample',
     ]);
   });
 });
@@ -91,6 +92,29 @@ describe('run log (SPEC-002)', () => {
     expect(control.record.inputs[0]?.sha256).toBe(record.resultSha256);
     expect(control.record.outcome).toBe('success');
     expect(validate(createEngineRegistry().get('ledger-control')!.result, control.value)).toBeNull();
+
+    const parameters = {
+      accounts: ['700-1', '730-1'],
+      methods: [{ method: 'mus', intervalGr: 10_000_000, startGr: 3_700_000 }],
+    };
+    const sample = await run(log, 'revenue-sample', { inputs: [{ kind: 'data', name: 'księgi', value }], parameters });
+    expect(sample.record).toMatchObject({ seq: 3, outcome: 'success', parameters });
+    expect(validate(createEngineRegistry().get('revenue-sample')!.result, sample.value)).toBeNull();
+    expect((sample.value as { items: unknown[] }).items).toHaveLength(68);
+  });
+
+  it('AC-17: revenue-sample reports a missing method field by name', async () => {
+    const log = RunLog.empty();
+    const parameters = { accounts: ['700-1'], methods: [{ method: 'threshold' }] };
+    const inputs = [{ kind: 'data', name: 'x', value: { entries: [] } }] as const;
+    const failed = await run(log, 'revenue-sample', { inputs, parameters });
+    expect(failed.record.outcome).toBe('error');
+    expect(failed.record.error).toMatchObject({
+      code: 'tool-error',
+      error: { code: 'invalid-parameter', method: 'threshold', field: 'thresholdGr', methodIndex: 0 },
+    });
+    const none = await run(log, 'revenue-sample', { inputs, parameters: { accounts: ['700-1'], methods: [] } });
+    expect(none.record.error).toMatchObject({ code: 'invalid-parameters', field: 'methods' });
   });
 
   it('AC-37: tool errors and aborts are recorded too', async () => {

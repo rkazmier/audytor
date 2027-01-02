@@ -1,7 +1,7 @@
 /**
  * Podzbiór JSON Schema używany przez narzędzia silnika (SPEC-002, bez nowej zależności).
  * Obsługujemy: `type`, `properties`, `required`, `additionalProperties: false`, `items`, `enum`,
- * `minimum`, `minLength`. Opis jest zwykłym JSON-em, więc da się go pokazać i zapisać.
+ * `minimum`, `minLength`, `minItems`. Opis jest zwykłym JSON-em, więc da się go pokazać i zapisać.
  */
 export type JsonType = 'object' | 'array' | 'string' | 'integer' | 'number' | 'boolean' | 'null';
 
@@ -15,6 +15,7 @@ export interface JsonSchema {
   readonly enum?: readonly (string | number | boolean | null)[];
   readonly minimum?: number;
   readonly minLength?: number;
+  readonly minItems?: number;
 }
 
 /** Pierwsza niezgodność: `field` to ścieżka pola, np. `profile.columns.account.column`, `entries[3]`. */
@@ -37,6 +38,9 @@ export function validate(schema: JsonSchema, value: unknown, field = ''): Schema
   }
   if (typeof value === 'string' && schema.minLength !== undefined && value.length < schema.minLength) {
     return fail(schema.minLength === 1 ? 'Pole nie może być puste.' : `Najmniejsza długość: ${schema.minLength}.`);
+  }
+  if (Array.isArray(value) && schema.minItems !== undefined && value.length < schema.minItems) {
+    return fail(`Najmniejsza liczba elementów: ${schema.minItems}.`);
   }
   if (Array.isArray(value) && schema.items !== undefined) {
     for (const [index, item] of value.entries()) {

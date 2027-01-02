@@ -1,8 +1,12 @@
 import { controlLedger, type ControlInput } from '../control/ledger-control';
-import { ok } from '../core/result';
+import { err, ok } from '../core/result';
+import type { JournalEntry } from '../core/types';
 import { importExcel } from '../import-excel/import-excel';
 import { EXCEL_FIELDS, type MappingProfile } from '../import-excel/mapping';
 import { importJpkKr, importJpkKrPd } from '../import-jpk/jpk-kr';
+import { combineSamples } from '../sampling/combine';
+import { buildPopulation } from '../sampling/population';
+import type { SampleMethod, SampleMethodName } from '../sampling/sampling';
 import type { JsonSchema } from './json-schema';
 import { ToolRegistry, type Tool, type ToolFile, type ToolInput } from './registry';
 
@@ -150,6 +154,95 @@ const ledgerControlTool: Tool = {
   },
 };
 
+const SELECTION_RULE: JsonSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    accounts: { type: 'array', items: { type: 'string', minLength: 1 } },
+    counterparty: { type: 'string' },
+    periodFrom: { type: 'string', minLength: 10 },
+    periodTo: { type: 'string', minLength: 10 },
+    minAmountGr: { type: 'integer' },
+    maxAmountGr: { type: 'integer' },
+    descriptionContains: { type: 'string' },
+    documentKinds: { type: 'array', items: { type: 'string' } },
+  },
+};
+
+/** Pola wymagane dla każdej metody; podzbiór JSON Schema nie ma `oneOf`, więc sprawdza je narzędzie. */
+const METHOD_FIELDS: Readonly<Record<SampleMethodName, readonly string[]>> = {
+  random: ['seed', 'size'],
+  systematic: ['step', 'start'],
+  mus: ['intervalGr', 'startGr'],
+  threshold: ['thresholdGr'],
+  characteristics: ['rule'],
+  custom: ['name', 'justification'],
+};
+
+const SAMPLE_METHOD: JsonSchema = {
+  type: 'object',
+  required: ['method'],
+  additionalProperties: false,
+  properties: {
+    method: { enum: Object.keys(METHOD_FIELDS) },
+    seed: { type: 'string', minLength: 1 },
+    size: { type: 'integer', minimum: 1 },
+    step: { type: 'integer', minimum: 1 },
+    start: { type: 'integer', minimum: 1 },
+    intervalGr: { type: 'integer', minimum: 1 },
+    startGr: { type: 'integer', minimum: 1 },
+    thresholdGr: { type: 'integer', minimum: 1 },
+    name: { type: 'string', minLength: 1 },
+    justification: { type: 'string', minLength: 1 },
+    rule: SELECTION_RULE,
+    list: { type: 'array', items: { type: 'string' } },
+  },
+};
+
+const revenueSampleTool: Tool = {
+  name: 'revenue-sample',
+  version: '1.0.0',
+  description:
+    'Buduje zbiór przychodów z wybranych kont i dobiera próbę: losowo, systematycznie, MUS, od progu, według cech lub metodą własną.',
+  inputs: [
+    {
+      kind: 'data',
+      description: 'Księgi (wynik importu)',
+      schema: { type: 'object', required: ['entries'], properties: { entries: { type: 'array' } } },
+    },
+  ],
+  parameters: {
+    type: 'object',
+    required: ['accounts', 'methods'],
+    additionalProperties: false,
+    properties: {
+      accounts: { type: 'array', items: { type: 'string', minLength: 1 } },
+      methods: { type: 'array', minItems: 1, items: SAMPLE_METHOD },
+    },
+  },
+  result: {
+    type: 'object',
+    required: ['accounts', 'populationCount', 'populationSumGr', 'methods', 'items', 'projectable'],
+    properties: {
+      methods: { type: 'array', items: { type: 'object', required: ['method', 'parameters', 'algorithmVersion'] } },
+      items: { type: 'array', items: { type: 'object', required: ['key', 'reasons'] } },
+      projectable: { type: 'boolean' },
+    },
+  },
+  run: (parameters, inputs) => {
+    const { accounts, methods } = parameters as { accounts: string[]; methods: SampleMethod[] };
+    for (const [methodIndex, method] of methods.entries()) {
+      const fields = method as unknown as Record<string, unknown>;
+      const missing = METHOD_FIELDS[method.method].find((field) => fields[field] === undefined);
+      if (missing !== undefined) {
+        return Promise.resolve(err({ code: 'invalid-parameter', method: method.method, field: missing, methodIndex }));
+      }
+    }
+    const { entries } = (inputs[0] as { readonly value: { readonly entries: JournalEntry[] } }).value;
+    return Promise.resolve(combineSamples(buildPopulation(entries, accounts), methods));
+  },
+};
+
 /** Rejestr z narzędziami silnika (AC-36). Następne moduły dopisują tu swoje narzędzia. */
 export function createEngineRegistry(): ToolRegistry {
   const registry = new ToolRegistry();
@@ -157,5 +250,6 @@ export function createEngineRegistry(): ToolRegistry {
   registry.register(jpkTool('import-jpk-kr-pd', 'JPK_KR_PD (1) 1-1', importJpkKrPd));
   registry.register(excelTool);
   registry.register(ledgerControlTool);
+  registry.register(revenueSampleTool);
   return registry;
 }
