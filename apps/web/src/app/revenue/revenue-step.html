@@ -64,7 +64,7 @@
   </p>
 </div>
 
-@if (revenue() && current(); as c) {
+@if (revenue() && !amountError() && current(); as c) {
   @let rec = c.reconciliation;
   <p class="status status-{{ rec.result }}">
     <span aria-hidden="true">{{ rec.result === 'passed' ? '✓' : rec.result === 'failed' ? '✕' : '?' }}</span>

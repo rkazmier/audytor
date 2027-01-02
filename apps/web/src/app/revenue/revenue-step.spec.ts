@@ -58,7 +58,7 @@ async function render() {
     [...page.querySelectorAll('button')].find((b) => b.textContent?.includes(text))!.click();
     await settle();
   };
-  return { page, worker, check, type, press, component: fixture.componentInstance };
+  return { page, worker, check, type, press, settle, fixture, component: fixture.componentInstance };
 }
 
 const text = (page: HTMLElement) => (page.textContent ?? '').replace(/\s+/g, ' ');
@@ -125,6 +125,42 @@ describe('RevenueStep', () => {
     await type('#statement-amount', 'abc');
     expect(text(page)).toContain('Nieczytelna kwota.');
     expect(worker.sent).toHaveLength(sent);
+  });
+
+  it('AC-56: an unreadable amount hides the result computed for the previous amount', async () => {
+    const { page, worker, check, type } = await render();
+    await check('700-1');
+    await check('730-1');
+    await type('#statement-amount', '7 236 646,34');
+    expect(text(page)).toContain('Zaliczone');
+    await type('#statement-amount', 'x');
+    expect(text(page)).toContain('Nieczytelna kwota.');
+    expect(text(page)).not.toContain('Zaliczone');
+    expect(page.querySelector('.reconciliation')).toBeNull();
+    expect(page.querySelector('#statement-justification')).toBeNull();
+    // Zmiana kont przy nieczytelnej kwocie odświeża zbiór, ale nie pokazuje zgodności.
+    await check('730-1');
+    expect(worker.sent.at(-1)).toMatchObject({ accounts: ['700-1'], statementAmount: null });
+    expect(page.querySelector('.reconciliation')).toBeNull();
+    await type('#statement-amount', '3 621 796,80');
+    expect(rows(page).at(-1)).toBe('Różnica (sprawozdanie minus konta) | 0,00 zł');
+  });
+
+  it('AC-60: new ledgers clear the accounts, the amount and the reconciliation history', async () => {
+    const { page, check, type, press, settle, fixture } = await render();
+    await check('700-1');
+    await type('#statement-amount', '7 236 646,34');
+    await type('#statement-justification', 'Konto 730-1 badane osobno.', 'input');
+    await press('Zatwierdź decyzję');
+    expect(text(page)).toContain('Decyzja zatwierdzona');
+    fixture.componentRef.setInput('ledger', { ...ledger });
+    await settle();
+    expect(page.querySelector<HTMLInputElement>('#statement-amount')!.value).toBe('');
+    expect(page.querySelectorAll('input[type="checkbox"]:checked')).toHaveLength(0);
+    expect(page.querySelector('.reconciliation')).toBeNull();
+    await check('700-1');
+    expect(text(page)).toContain('Niesprawdzone: nie wpisano kwoty');
+    expect(text(page)).not.toContain('Decyzja zatwierdzona');
   });
 
   it('keeps the three thresholds typed by the auditor and rejects unreadable amounts', async () => {

@@ -53,14 +53,24 @@ export class RevenueStep {
   private request = 0;
 
   constructor() {
-    // Nowe księgi: poprzedni wybór kont dotyczył innego pliku.
+    // Nowe księgi: wybór kont, kwota i historia zgodności dotyczyły innego pliku.
     effect(() => {
       this.ledger();
-      untracked(() => {
-        this.selected.set([]);
-        this.revenue.set(null);
-      });
+      untracked(() => this.reset());
     });
+  }
+
+  private reset(): void {
+    this.request++;
+    this.selected.set([]);
+    this.revenue.set(null);
+    this.failure.set(false);
+    this.amountText.set('');
+    this.amountError.set(false);
+    this.statementAmount.set(null);
+    this.history.set(EMPTY_RECONCILIATION_HISTORY);
+    this.justification.set('');
+    this.decisionError.set(null);
   }
 
   protected toggle(account: string, event: Event): void {
@@ -76,8 +86,12 @@ export class RevenueStep {
     if (text.trim() === '') this.statementAmount.set(null);
     else {
       const parsed = parseAmount(text);
-      this.amountError.set(!parsed.ok);
-      if (!parsed.ok) return;
+      if (!parsed.ok) {
+        // Wynik dla poprzedniej kwoty nie dotyczy tego, co jest w polu: ukryty do poprawy kwoty.
+        this.request++;
+        this.amountError.set(true);
+        return;
+      }
       this.statementAmount.set(parsed.value);
     }
     this.amountError.set(false);
@@ -88,13 +102,16 @@ export class RevenueStep {
     const id = ++this.request;
     const accounts = this.selected();
     if (accounts.length === 0) return this.revenue.set(null);
+    // Przy nieczytelnej kwocie odświeżamy tylko zbiór; zgodność czeka na poprawną kwotę.
+    const amountReadable = !this.amountError();
+    const statementAmount = amountReadable ? this.statementAmount() : null;
     try {
-      const response = await this.client.request({ type: 'reconcile-revenue', accounts, statementAmount: this.statementAmount() });
+      const response = await this.client.request({ type: 'reconcile-revenue', accounts, statementAmount });
       if (id !== this.request) return;
       if (response.type !== 'revenue-reconciled') return this.failure.set(true);
       this.failure.set(false);
       this.revenue.set(response.revenue);
-      this.history.update((h) => recordReconciliation(h, response.revenue.reconciliation));
+      if (amountReadable) this.history.update((h) => recordReconciliation(h, response.revenue.reconciliation));
     } catch {
       this.failure.set(true);
     }
