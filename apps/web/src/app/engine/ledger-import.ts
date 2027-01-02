@@ -1,14 +1,23 @@
 /**
- * Wczytanie ksiąg JPK w Web Workerze (SPEC-001, AC-5, AC-9 – AC-11).
+ * Wczytanie ksiąg JPK i Excel w Web Workerze (SPEC-001, AC-5 – AC-11).
  * Import i kontrola to funkcje silnika; tu tylko czytamy plik w kawałkach, zgłaszamy postęp
  * i obsługujemy przerwanie. Odpowiedź zawiera podsumowanie zamiast całych ksiąg.
  */
 import {
   controlLedger,
+  importExcel,
   importJpk,
+  proposeMapping,
+  readWorkbook,
+  type ExcelImportError,
+  type IsoDate,
   type JpkImportError,
   type LedgerControlReport,
   type LedgerHeader,
+  type MappingProfile,
+  type MappingProposal,
+  type SheetRow,
+  type SkippedRow,
   type SourceFile,
 } from '@audytor/engine';
 
@@ -21,25 +30,50 @@ export interface LedgerFile {
 
 export type LedgerRequest =
   | { readonly type: 'import-ledger'; readonly id: number; readonly file: LedgerFile }
+  | { readonly type: 'read-workbook'; readonly id: number; readonly file: LedgerFile }
+  | {
+      readonly type: 'import-excel';
+      readonly id: number;
+      readonly file: LedgerFile;
+      readonly profile: MappingProfile;
+      /** Okres badania ze zlecenia: arkusz nie podaje okresu ksiąg. */
+      readonly period: { readonly start: IsoDate; readonly end: IsoDate };
+    }
   | { readonly type: 'abort-import'; readonly id: number };
 
 export interface LedgerSummary {
   readonly source: SourceFile;
-  readonly header: LedgerHeader;
+  /** `null` dla Excela: arkusz nie ma nagłówka JPK. */
+  readonly header: LedgerHeader | null;
   readonly entryCount: number;
   readonly lineRecords: number;
   readonly report: LedgerControlReport;
+  /** Wiersze arkusza pominięte z powodem (AC-7); puste dla JPK. */
+  readonly skippedRows: readonly SkippedRow[];
 }
+
+/** Arkusz do kreatora mapowania: pierwsze wiersze i propozycja z nagłówków. */
+export interface SheetPreview {
+  readonly name: string;
+  readonly rows: readonly SheetRow[];
+  readonly columnCount: number;
+  readonly proposal: MappingProposal | null;
+}
+
+/** Ile pierwszych wierszy arkusza pokazujemy; propozycja szuka nagłówków w 30 pierwszych. */
+export const PREVIEW_ROWS = 40;
 
 export type LedgerResponse =
   | { readonly type: 'import-progress'; readonly id: number; readonly bytesRead: number; readonly totalBytes: number | null }
   | { readonly type: 'ledger-imported'; readonly id: number; readonly ledger: LedgerSummary }
-  | { readonly type: 'import-failed'; readonly id: number; readonly error: JpkImportError };
+  | { readonly type: 'import-failed'; readonly id: number; readonly error: JpkImportError }
+  | { readonly type: 'workbook-read'; readonly id: number; readonly sheets: readonly SheetPreview[] }
+  | { readonly type: 'excel-failed'; readonly id: number; readonly error: ExcelImportError };
 
 export function isLedgerRequest(data: unknown): data is LedgerRequest {
   if (typeof data !== 'object' || data === null) return false;
   const type = (data as { type?: unknown }).type;
-  return type === 'import-ledger' || type === 'abort-import';
+  return type === 'import-ledger' || type === 'read-workbook' || type === 'import-excel' || type === 'abort-import';
 }
 
 /** Zwraca obsługę komunikatów `LedgerRequest`; odpowiedzi trafiają do `post`. */
@@ -54,6 +88,16 @@ export function createLedgerImportHandler(post: (message: LedgerResponse) => voi
     const { id, file } = request;
     const signal = { aborted: false };
     running.set(id, signal);
+    if (request.type !== 'import-ledger') {
+      void readAll(file, signal, (bytesRead) => post({ type: 'import-progress', id, bytesRead, totalBytes: file.size })).then(
+        (bytes) => {
+          running.delete(id);
+          if (bytes === null) return post({ type: 'import-failed', id, error: { code: 'aborted' } });
+          post(request.type === 'read-workbook' ? previewWorkbook(id, bytes) : excelLedger(request, bytes));
+        },
+      );
+      return;
+    }
     void importJpk(chunks(file), {
       fileName: file.name,
       totalBytes: file.size,
@@ -72,10 +116,57 @@ export function createLedgerImportHandler(post: (message: LedgerResponse) => voi
           entryCount: ledger.entries.length,
           lineRecords: ledger.lineRecords,
           report: controlLedger(ledger),
+          skippedRows: [],
         },
       });
     });
   };
+}
+
+function previewWorkbook(id: number, bytes: Uint8Array): LedgerResponse {
+  const book = readWorkbook(bytes);
+  if (!book.ok) return { type: 'excel-failed', id, error: book.error };
+  const sheets = book.value.map((sheet) => ({
+    name: sheet.name,
+    rows: sheet.rows.slice(0, PREVIEW_ROWS),
+    columnCount: Math.max(0, ...sheet.rows.slice(0, PREVIEW_ROWS).map((row) => row.cells.length)),
+    proposal: proposeMapping(sheet, sheet.name),
+  }));
+  return { type: 'workbook-read', id, sheets };
+}
+
+/** Arkusz nie ma sum kontrolnych ani obrotów kont: te kontrole są „niesprawdzone” (AC-11). */
+function excelLedger(request: Extract<LedgerRequest, { type: 'import-excel' }>, bytes: Uint8Array): LedgerResponse {
+  const { id, file, profile, period } = request;
+  const result = importExcel(bytes, { fileName: file.name, profile });
+  if (!result.ok) return { type: 'excel-failed', id, error: result.error };
+  const ledger = result.value;
+  const report = controlLedger({
+    header: { periodStart: period.start, periodEnd: period.end },
+    entries: ledger.entries,
+    unassignedLines: [],
+    lineRecords: ledger.lineRecords,
+    accounts: null,
+    control: null,
+  });
+  const summary = { source: ledger.source, header: null, entryCount: ledger.entries.length, lineRecords: ledger.lineRecords };
+  return { type: 'ledger-imported', id, ledger: { ...summary, report, skippedRows: ledger.skippedRows } };
+}
+
+/** Cały plik w pamięci, z postępem; `null` po przerwaniu. */
+async function readAll(file: LedgerFile, signal: { aborted: boolean }, onProgress: (read: number) => void): Promise<Uint8Array | null> {
+  const parts: Uint8Array[] = [];
+  let read = 0;
+  for await (const chunk of chunks(file)) {
+    if (signal.aborted) return null;
+    parts.push(chunk);
+    read += chunk.length;
+    onProgress(read);
+  }
+  if (signal.aborted) return null;
+  const bytes = new Uint8Array(read);
+  parts.reduce((at, part) => (bytes.set(part, at), at + part.length), 0);
+  return bytes;
 }
 
 /**

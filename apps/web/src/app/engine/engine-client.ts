@@ -30,9 +30,12 @@ export class EngineClient {
     return this.send(body).response;
   }
 
-  /** Wczytanie ksiąg: postęp trafia do `onProgress`, `abort` przerywa odczyt. */
-  importLedger(file: File, onProgress: (progress: Progress) => void): { response: Promise<WorkerResponse>; abort: () => void } {
-    const { id, response } = this.send({ type: 'import-ledger', file }, onProgress);
+  /** Wczytanie ksiąg (JPK, skoroszyt, import Excela): postęp trafia do `onProgress`, `abort` przerywa odczyt. */
+  importLedger(
+    body: RequestBody<Exclude<LedgerRequest, { type: 'abort-import' }>>,
+    onProgress: (progress: Progress) => void,
+  ): { response: Promise<WorkerResponse>; abort: () => void } {
+    const { id, response } = this.send(body, onProgress);
     return { response, abort: () => this.getWorker().postMessage({ type: 'abort-import', id }) };
   }
 

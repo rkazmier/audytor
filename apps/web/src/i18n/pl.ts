@@ -1,5 +1,13 @@
 /** Teksty interfejsu. Zasady pisania: DESIGN.md, sekcja „Teksty”. */
-import type { ControlFinding, JpkImportError, LedgerCheckId, NotCheckedReason } from '@audytor/engine';
+import type {
+  ControlFinding,
+  ExcelField,
+  ExcelImportError,
+  JpkImportError,
+  LedgerCheckId,
+  NotCheckedReason,
+  SkipReason,
+} from '@audytor/engine';
 
 const NBSP = ' ';
 
@@ -20,6 +28,25 @@ export function formatGr(gr: number): string {
 
 const amounts = (f: ControlFinding, left: string, right: string): string =>
   `${left}: ${formatGr(f.expected ?? 0)}, ${right}: ${formatGr(f.actual ?? 0)}, różnica ${formatGr(f.differenceGr ?? 0)}.`;
+
+/** Pola zapisu w mapowaniu kolumn Excela. */
+const fields = {
+  journalNo: 'Nr zapisu',
+  documentNo: 'Nr dowodu',
+  documentKind: 'Rodzaj dowodu',
+  operationDate: 'Data operacji',
+  documentDate: 'Data dowodu',
+  bookingDate: 'Data księgowania',
+  account: 'Konto',
+  debit: 'Kwota Winien',
+  credit: 'Kwota Ma',
+  currency: 'Waluta',
+  foreignAmount: 'Kwota w walucie',
+  counterparty: 'Kontrahent',
+  counterpartyTaxId: 'NIP kontrahenta',
+  ksefNumber: 'Numer KSeF',
+  description: 'Opis',
+} satisfies Record<ExcelField, string>;
 
 export const pl = {
   app: {
@@ -50,7 +77,7 @@ export const pl = {
   },
   ledger: {
     title: 'Księgi',
-    hint: 'Wybierz plik JPK_KR albo JPK_KR_PD (XML). Plik zostaje na tym komputerze. Import z Excela pojawi się w kolejnej wersji.',
+    hint: 'Wybierz plik JPK_KR, JPK_KR_PD (XML) albo księgi z Excela (XLSX). Plik zostaje na tym komputerze.',
     choose: 'Wybierz plik ksiąg',
     chooseOther: 'Wybierz inny plik',
     reading: (name: string) => `Wczytywanie pliku „${name}”…`,
@@ -64,7 +91,7 @@ export const pl = {
       const file = `Plik „${name}”`;
       switch (e.code) {
         case 'wrong-format':
-          return `${file} to nie jest JPK_KR ani JPK_KR_PD. Wybierz plik XML z księgami.`;
+          return `${file} to nie jest JPK_KR ani JPK_KR_PD. Wybierz plik XML z księgami albo skoroszyt XLSX.`;
         case 'unsupported-version':
           return `${file} ma nieobsługiwaną wersję: ${e.found}. Obsługujemy JPK_KR (1) 1-0 i JPK_KR_PD (1) 1-1. Poproś jednostkę o właściwy plik.`;
         case 'malformed-xml':
@@ -79,8 +106,65 @@ export const pl = {
     file: 'Plik',
     sha256: 'SHA-256',
     period: 'Okres w pliku',
+    periodExcel: 'Okres kontroli dat',
     content: 'Zawartość',
     counts: (entries: number, lines: number) => `${entries} zapisów, ${lines} wierszy`,
+    excelPeriod: (start: string, end: string) => `${start} – ${end} (okres badania ze zlecenia; arkusz nie podaje okresu)`,
+    excelError: (name: string, e: ExcelImportError): string => {
+      const file = `Plik „${name}”`;
+      switch (e.code) {
+        case 'wrong-format':
+          return `${file} to nie jest skoroszyt XLSX. Zapisz księgi w Excelu jako XLSX albo wybierz plik JPK.`;
+        case 'malformed-file':
+          return `${file} jest uszkodzony i nie da się go otworzyć. Poproś jednostkę o ponowne przesłanie.`;
+        case 'missing-sheet':
+          return `${file} nie ma arkusza „${e.sheet}”. Wybierz arkusz w mapowaniu.`;
+        case 'missing-field':
+          return `Wskaż kolumnę pola „${fields[e.field]}”.`;
+        case 'header-mismatch':
+          return `Kolumna ${e.column} (${fields[e.field]}) ma nagłówek „${e.found}”, a profil oczekuje „${e.expected}”. Sprawdź wiersz nagłówków i kolumny.`;
+        case 'invalid-value':
+          return `Wiersz ${e.row}${e.column ? `, kolumna ${e.column}` : ''}: nieczytelna wartość pola „${fields[e.field]}”${e.value === null ? ' (brak wartości)' : `: „${e.value}”`}. Nie zgadujemy wartości. Popraw mapowanie albo poproś jednostkę o poprawiony plik.`;
+        case 'inconsistent-entry':
+          return `Wiersz ${e.row}: zapis ${e.journalNo} ma w różnych wierszach inne dane (${e.field}). Sprawdź mapowanie kolumn.`;
+      }
+    },
+    skippedTitle: (count: number) => `Pominięte wiersze arkusza (${count})`,
+    skippedRow: 'Wiersz',
+    skippedReason: 'Powód',
+    skippedText: 'Treść',
+    skipReasons: { title: 'Tytuł nad nagłówkami', header: 'Nagłówki', empty: 'Pusty wiersz', total: 'Suma' } satisfies Record<SkipReason, string>,
+  },
+  mapping: {
+    title: 'Mapowanie kolumn',
+    hint: (name: string) =>
+      `System zaproponował kolumny „${name}” na podstawie nagłówków. Sprawdź je, uzupełnij brakujące i potwierdź.`,
+    sheet: 'Arkusz',
+    headerRow: 'Wiersz nagłówków',
+    profileName: 'Nazwa profilu',
+    preview: 'Podgląd arkusza',
+    row: 'Wiersz',
+    headerMark: '(nagłówki)',
+    columns: 'Kolumny ksiąg',
+    field: 'Pole',
+    column: 'Kolumna',
+    none: '— brak —',
+    separator: 'Separator części',
+    part: 'Nr części',
+    partHint: 'Np. konto „700-1” z „700-1 | Sprzedaż usług”: separator „|”, część 1. Puste pole: cała komórka.',
+    origin: 'Źródło',
+    proposed: 'Propozycja systemu',
+    chosen: 'Wskazane',
+    required: '(wymagane)',
+    fields,
+    missing: (labels: readonly string[]) => `Wskaż kolumny: ${labels.join(', ')}. Bez nich nie można wczytać ksiąg.`,
+    side: 'Kwota Winien lub Kwota Ma',
+    saveProfile: 'Zapisz profil',
+    loadProfile: 'Wczytaj profil',
+    profileLoaded: (name: string) => `Wczytano profil „${name}”. Sprawdź kolumny i potwierdź.`,
+    profileError: (detail: string) => `Nie można użyć profilu: ${detail} Wybierz plik profilu zapisany w Audytorze.`,
+    profileSheet: (sheet: string) => `Profil dotyczy arkusza „${sheet}”, którego nie ma w tym pliku.`,
+    confirm: 'Wczytaj księgi według mapowania',
   },
   control: {
     title: 'Wynik kontroli ksiąg',
@@ -137,7 +221,7 @@ export const pl = {
             ? `Brakuje zapisu ${f.journalNo}.`
             : `Brakuje ${Number(f.actual) - Number(f.expected) + 1} kolejnych zapisów, od ${f.journalNo}.`;
         case 'booking-outside-period':
-          return `Zapis ${f.journalNo} ma datę księgowania poza okresem pliku.`;
+          return `Zapis ${f.journalNo} ma datę księgowania poza okresem.`;
       }
     },
     decisionTitle: 'Decyzja biegłego',

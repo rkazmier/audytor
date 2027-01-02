@@ -1,0 +1,125 @@
+@let m = t.mapping;
+<h2 class="section-title" id="mapping-title">{{ m.title }}</h2>
+<p class="hint">{{ m.hint(fileName()) }}</p>
+
+<form novalidate aria-labelledby="mapping-title" (submit)="submit($event)">
+  <div class="settings">
+    <div class="field">
+      <label for="map-sheet">{{ m.sheet }}</label>
+      <select id="map-sheet" class="input" name="sheet" (change)="useSheet($any($event.target).value)">
+        @for (s of sheets(); track s.name) {
+          <option [value]="s.name" [selected]="s.name === sheet().name">{{ s.name }}</option>
+        }
+      </select>
+    </div>
+    <div class="field">
+      <label for="map-header">{{ m.headerRow }}</label>
+      <input id="map-header" class="input input-short tabular" name="headerRow" autocomplete="off" type="number" inputmode="numeric" min="1"
+        [value]="headerRow()" (change)="setHeaderRow($any($event.target).value)" />
+    </div>
+    <div class="field">
+      <label for="map-name">{{ m.profileName }}</label>
+      <input id="map-name" class="input" name="profileName" autocomplete="off" [value]="name()" (input)="name.set($any($event.target).value)" />
+    </div>
+  </div>
+
+  <h3 class="subsection" id="preview-title">{{ m.preview }}</h3>
+  <div class="table-wrap" role="region" aria-labelledby="preview-title" tabindex="0">
+    <table class="table preview" aria-labelledby="preview-title">
+      <thead>
+        <tr>
+          <th scope="col">{{ m.row }}</th>
+          @for (letter of letters(); track letter) {
+            <th scope="col" translate="no">{{ letter }}</th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for (r of preview(); track r.row) {
+          <tr [class.is-header]="r.row === headerRow()">
+            <th scope="row" class="tabular">
+              {{ r.row }}
+              @if (r.row === headerRow()) {
+                <span class="mark">{{ m.headerMark }}</span>
+              }
+            </th>
+            @for (letter of letters(); track letter) {
+              @let value = cell(r.row, letter);
+              <td class="tabular" translate="no" [attr.title]="value || null">{{ value }}</td>
+            }
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <h3 class="subsection" id="columns-title">{{ m.columns }}</h3>
+  <p class="field-hint">{{ m.partHint }}</p>
+  <div class="table-wrap">
+    <table class="table" aria-labelledby="columns-title">
+      <thead>
+        <tr>
+          <th scope="col">{{ m.field }}</th>
+          <th scope="col">{{ m.column }}</th>
+          <th scope="col">{{ m.separator }}</th>
+          <th scope="col">{{ m.part }}</th>
+          <th scope="col">{{ m.origin }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (field of fields; track field) {
+          @let source = columns()[field];
+          @let label = m.fields[field];
+          <tr>
+            <th scope="row" [id]="'f-' + field">
+              {{ label }}
+              @if (required(field)) {
+                <span class="mark">{{ m.required }}</span>
+              }
+            </th>
+            <td>
+              <select class="input" [name]="'col-' + field" [attr.aria-invalid]="showMissing() && missingKeys().includes(field) ? 'true' : null" [attr.aria-label]="m.column + ': ' + label"
+                (change)="setColumn(field, $any($event.target).value)">
+                <option value="" [selected]="!source">{{ m.none }}</option>
+                @for (letter of letters(); track letter) {
+                  <option [value]="letter" [selected]="source?.column === letter">{{ letter }}{{ cell(headerRow(), letter) ? ': ' + cell(headerRow(), letter) : '' }}</option>
+                }
+              </select>
+            </td>
+            <td>
+              <input #sep class="input input-short" [name]="'sep-' + field" autocomplete="off" spellcheck="false"
+                [attr.aria-label]="m.separator + ': ' + label" [disabled]="!source" [value]="source?.part?.separator ?? ''"
+                (change)="setPart(field, sep.value, part.value)" />
+            </td>
+            <td>
+              <input #part class="input input-short tabular" [name]="'part-' + field" autocomplete="off" type="number" inputmode="numeric" min="1"
+                [attr.aria-label]="m.part + ': ' + label" [disabled]="!source?.part" [value]="source?.part ? source.part.index + 1 : ''"
+                (change)="setPart(field, sep.value, part.value)" />
+            </td>
+            <td class="origin">{{ source ? (proposed(field) ? m.proposed : m.chosen) : '' }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <input #profilePicker class="visually-hidden" type="file" accept=".json,application/json" tabindex="-1" aria-hidden="true" (change)="load($event)" />
+  <div class="actions">
+    <button class="btn" type="button" (click)="save()">{{ m.saveProfile }}</button>
+    <button class="btn" type="button" (click)="profilePicker.click()">{{ m.loadProfile }}</button>
+  </div>
+  <div role="status" aria-live="polite">
+    @if (note(); as n) {
+      <p class="{{ n.error ? 'status status-failed' : 'field-hint' }}">{{ n.text }}</p>
+    }
+  </div>
+
+  <div role="alert">
+    @if (showMissing() && missing().length) {
+      <p class="status status-failed">{{ m.missing(missing()) }}</p>
+    } @else if (error(); as e) {
+      <p class="status status-failed">{{ e }}</p>
+    }
+  </div>
+  <button class="btn btn-primary" type="submit">{{ m.confirm }}</button>
+</form>

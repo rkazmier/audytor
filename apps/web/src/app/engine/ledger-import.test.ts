@@ -1,12 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { createLedgerImportHandler, type LedgerFile, type LedgerResponse } from './ledger-import';
+import { parseProfile, serializeProfile, type IsoDate, type MappingProfile } from '@audytor/engine';
+import { createLedgerImportHandler, type LedgerFile, type LedgerRequest, type LedgerResponse, type SheetPreview } from './ledger-import';
 
 const root = fileURLToPath(new URL('../../../../../test-data/', import.meta.url));
 const control = JSON.parse(readFileSync(root + 'expected/control.json', 'utf8')) as {
   ok: { journalEntries: number; lines: number };
   incomplete: { journalNo: string; account: string; linesInFile: number; linesInControl: number; differenceGr: number };
+  messyExcel: { rows: number; sumGr: number };
 };
 
 /** Plik w kawałkach po 64 KiB, jak `File.stream()`. */
@@ -25,7 +27,10 @@ function file(path: string, chunkSize = 65_536): LedgerFile {
   };
 }
 
-function run(ledger: LedgerFile, abortAfterFirstChunk = false): Promise<LedgerResponse[]> {
+type Body = Exclude<LedgerRequest, { type: 'abort-import' }>;
+
+function run(ledger: LedgerFile | Body, abortAfterFirstChunk = false): Promise<LedgerResponse[]> {
+  const request = 'type' in ledger ? ledger : ({ type: 'import-ledger', id: 1, file: ledger } as const);
   return new Promise((resolve) => {
     const messages: LedgerResponse[] = [];
     const handle = createLedgerImportHandler((message) => {
@@ -34,7 +39,7 @@ function run(ledger: LedgerFile, abortAfterFirstChunk = false): Promise<LedgerRe
       if (abortAfterFirstChunk && message.type === 'import-progress') setTimeout(() => handle({ type: 'abort-import', id: 1 }));
       if (message.type !== 'import-progress') resolve(messages);
     });
-    handle({ type: 'import-ledger', id: 1, file: ledger });
+    handle(request);
   });
 }
 
@@ -83,5 +88,72 @@ describe('ledger import in the worker', () => {
       type: 'ledger-imported',
       ledger: { source: { name: 'JPK_KR_PD_2026.xml', kind: 'jpk-kr-pd', sha256: expect.stringMatching(/^[0-9a-f]{64}$/) } },
     });
+  });
+});
+
+const period = { start: '2026-01-01' as IsoDate, end: '2026-12-31' as IsoDate };
+
+async function sheets(path: string): Promise<readonly SheetPreview[]> {
+  const last = (await run({ type: 'read-workbook', id: 1, file: file(path) })).at(-1);
+  if (last?.type !== 'workbook-read') throw new Error(JSON.stringify(last));
+  return last.sheets;
+}
+
+async function importExcel(path: string, profile: MappingProfile): Promise<LedgerResponse | undefined> {
+  return (await run({ type: 'import-excel', id: 1, file: file(path), profile, period })).at(-1);
+}
+
+/** Konto i opis w kolumnie „Treść” przed i po znaku `|`; wskazuje je użytkownik w kreatorze. */
+async function messyProfile(): Promise<MappingProfile> {
+  const sheet = (await sheets('1_Ksiegi/Przychody_2026_do_czyszczenia.xlsx')).find((s) => s.proposal)!;
+  expect(sheet.proposal?.missing).toEqual(['account']);
+  const profile = sheet.proposal!.profile;
+  const treść = { column: 'C', header: 'Treść' };
+  return {
+    ...profile,
+    columns: {
+      ...profile.columns,
+      account: { ...treść, part: { separator: '|', index: 0 } },
+      description: { ...treść, part: { separator: '|', index: 1 } },
+    },
+  };
+}
+
+describe('Excel ledger import in the worker', () => {
+  it('AC-6: Ksiegi_2026.xlsx with the proposed columns gives the same entries as JPK_KR_PD', async () => {
+    const [sheet] = await sheets('1_Ksiegi/Ksiegi_2026.xlsx');
+    expect(sheet).toMatchObject({ name: 'Zapisy', proposal: { missing: [] } });
+    expect(sheet!.rows[0]?.cells).toContain('Nr zapisu');
+    const excel = await importExcel('1_Ksiegi/Ksiegi_2026.xlsx', sheet!.proposal!.profile);
+    const jpk = (await run(file('1_Ksiegi/JPK_KR_PD_2026.xml'))).at(-1);
+    if (excel?.type !== 'ledger-imported' || jpk?.type !== 'ledger-imported') throw new Error('import failed');
+    expect(excel.ledger).toMatchObject({ header: null, entryCount: jpk.ledger.entryCount, lineRecords: jpk.ledger.lineRecords });
+    expect(excel.ledger.source).toMatchObject({ name: 'Ksiegi_2026.xlsx', kind: 'excel' });
+    expect(excel.ledger.report.checks.find((c) => c.id === 'line-count')).toMatchObject({ result: 'not-checked' });
+  });
+
+  it('AC-7: the messy revenue sheet gives 127 rows and lists the skipped rows with the reason', async () => {
+    const last = await importExcel('1_Ksiegi/Przychody_2026_do_czyszczenia.xlsx', await messyProfile());
+    if (last?.type !== 'ledger-imported') throw new Error(JSON.stringify(last));
+    expect(last.ledger.lineRecords).toBe(control.messyExcel.rows);
+    expect(last.ledger.skippedRows.map((r) => r.reason)).toEqual(expect.arrayContaining(['title', 'header', 'empty', 'total']));
+    expect(last.ledger.skippedRows.at(-1)).toEqual({ row: 148, reason: 'total', text: 'OGÓŁEM | 7 236 646,34' });
+  });
+
+  it('AC-8: a saved profile is used again with the same result and rejected on another file', async () => {
+    const profile = await messyProfile();
+    const restored = parseProfile(serializeProfile(profile));
+    if (!restored.ok) throw new Error(restored.error.detail);
+    const path = '1_Ksiegi/Przychody_2026_do_czyszczenia.xlsx';
+    expect(await importExcel(path, restored.value)).toEqual(await importExcel(path, profile));
+    const other = await importExcel('1_Ksiegi/Ksiegi_2026.xlsx', { ...profile, sheet: 'Zapisy' });
+    expect(other).toMatchObject({ type: 'excel-failed', error: { code: 'header-mismatch' } });
+  });
+
+  it('AC-5: reading a workbook can be aborted and a non-xlsx file is a distinct error', async () => {
+    const aborted = await run({ type: 'read-workbook', id: 1, file: file('1_Ksiegi/Ksiegi_2026.xlsx', 1024) }, true);
+    expect(aborted.at(-1)).toEqual({ type: 'import-failed', id: 1, error: { code: 'aborted' } });
+    const pdf = await run({ type: 'read-workbook', id: 1, file: file('2_Faktury_PDF/dok_001.pdf') });
+    expect(pdf.at(-1)).toMatchObject({ type: 'excel-failed', error: { code: 'wrong-format' } });
   });
 });
