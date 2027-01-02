@@ -3,6 +3,7 @@
 - Status: zakres zatwierdzony przez właściciela 2026-12-28. Pytania do biegłego: sekcja 4.
 - Zmiany po przeglądzie Eksperta badania (#37, odpowiedzi biegłego Q2, Q3, Q5, Q6 i uwagi 7, 9–12, 14): AC-13, AC-17, AC-23, AC-29, AC-30, AC-61–AC-70.
 - Zmiany po decyzjach w PR #49 (właściciel: odpowiedź B o kolumnie `T`; biegły: odpowiedź A o pozycjach bez dowodu): AC-29, AC-32.
+- Zmiana po decyzji właściciela w PR #50 (pytanie Eksperta badania, odpowiedź A; #52) i odpowiedziach w PR #54 (biegły: 1A, 2A; właściciel: 3A): AC-9, AC-73–AC-75.
 - Zadania: `scripts/zadania/01`–`18`
 
 ## 1. Cel
@@ -40,10 +41,19 @@ Liczby pochodzą z `test-data/expected/`.
 - **AC-8**: Mapowanie kolumn i kont można zapisać jako profil i użyć ponownie.
 
 ### Kontrola ksiąg
-- **AC-9**: Sprawdzane są: liczby wierszy i sumy kontrolne, Winien = Ma w całości i w każdym zapisie, zgodność zapisów z obrotami kont, luki i powtórzenia numerów, zgodność dat księgowania z okresem.
+- **AC-9**: Sprawdzane są: liczby wierszy i sumy kontrolne, Winien = Ma w całości i w każdym zapisie, zgodność zapisów z obrotami kont, luki i powtórzenia numerów, zgodność dat księgowania z okresem podanym w pliku oraz zgodność okresu pliku z okresem zlecenia (AC-73–AC-75).
 - **AC-10**: `JPK_KR_2026_niekompletny.xml`: 584 wiersze zamiast 585, różnica 23 054,43 zł, wskazany zapis `1/SP/07/2026` i konto `730-1`. Dalsza praca wymaga decyzji biegłego z uzasadnieniem.
 - **AC-11**: Kontrola, której nie da się wykonać w danym formacie, ma wynik „niesprawdzone”, a nie „zaliczone”. Wynik „niesprawdzone” też wymaga decyzji biegłego z uzasadnieniem przed dalszą pracą (decyzja właściciela, PR #23).
   Luki w numeracji: numer `liczba/seria` (np. `7/SP/03/2026`), w każdej serii numery od 1 bez przerw; inna postać numeru (także zera wiodące, np. `01/SP/03/2026`, i numer `0`) daje „niesprawdzone”. Ten sam niezbilansowany zapis może pojawić się jako `unbalanced` w kilku kontrolach (sumy Wn/Ma i bilans zapisu), bo tłumaczy każdą z tych niezgodności. Kolejne brakujące numery są zgłaszane jako jeden zakres.
+- **AC-73**: Kontrola „Okres pliku zgodny z okresem zlecenia” porównuje `DataOd` i `DataDo` z nagłówka JPK z okresem zlecenia. Zgodność to równość obu dat (odpowiedź biegłego, PR #54). Oczekiwany okres pliku: `filePeriod` w `test-data/expected/control.json`.
+  - Given zlecenie 2026-01-01 – 2026-12-31, When wczytam `JPK_KR_2026.xml`, `JPK_KR_PD_2026.xml` albo `JPK_KR_2026_niekompletny.xml` (nagłówek 2026-01-01 – 2026-12-31), Then kontrola ma wynik „zaliczone” (pułapka: w `JPK_KR_2026_niekompletny.xml` inne kontrole mają błąd, ta nie).
+  - Given zlecenie 2025-01-01 – 2025-12-31 (inny rok) albo 2026-01-01 – 2026-06-30 (część roku pliku), When wczytam `JPK_KR_2026.xml`, Then kontrola ma wynik „błąd”, a wynik całości to „błąd”. Kontrola „Daty księgowania w okresie” nadal porównuje daty z okresem z pliku i ma wynik „zaliczone”.
+  - Niezgodność pokazuje okres zlecenia, okres z pliku oraz datę lub daty, które się różnią. Dowód (SPEC-002, AC-42) wskazuje plik, jego SHA-256 i ścieżki XML `Naglowek/DataOd` i `Naglowek/DataDo`; okres zlecenia pochodzi z danych zlecenia.
+  - Dalsza praca wymaga decyzji biegłego z uzasadnieniem, jak w AC-10.
+  - Interfejs: krok „Księgi” dostaje okres zlecenia. Tabela „Kontrola | Wynik | Problemy” (DESIGN.md, „Wynik kontroli”) ma osobny wiersz „Okres pliku zgodny z okresem zlecenia”. Problem jest punktem: „Okres zlecenia: 2025-01-01 – 2025-12-31. Okres w pliku: 2026-01-01 – 2026-12-31.” Lista danych pliku pokazuje oba okresy.
+- **AC-74**: Arkusz Excel nie podaje okresu, więc kontrola ma wynik „niesprawdzone” z powodem „format nie podaje okresu” (AC-11). Daty księgowania z Excela porównuje się z okresem zlecenia.
+- **AC-75**: Zmiana okresu zlecenia po wczytaniu ksiąg unieważnia wynik tej kontroli i decyzję biegłego; kontrola jest wykonywana ponownie, historia obu zostaje (jak AC-60).
+  Poza zakresem: zawężenie zbioru do zapisów z okresu zlecenia. Zapisy spoza okresu zlecenia zostają w zbiorze, a biegły rozstrzyga je w decyzji.
 
 ### Zbiór i próba
 - **AC-12**: Konta `700-1` i `730-1` dają 127 pozycji w 126 zapisach, razem 7 236 646,34 zł.
@@ -104,3 +114,5 @@ Sprawdza, czy wybrane konta składają się na całą kwotę przychodów w spraw
 | Czy arkusz ma wszystkie potrzebne kolumny? | Układ z propozycji |
 | Czy różnica między kontami a sprawozdaniem ma wymagać uzasadnienia przed dalszą pracą? | Tak |
 | Czy sprawozdanie w tysiącach złotych wymaga osobnego progu na zaokrąglenia? | Nie; różnica jest pokazana, a biegły ją wyjaśnia |
+| Okres pliku a okres zlecenia (AC-73): wymagać równości obu dat, czy wystarczy, że plik obejmuje okres zlecenia? | Odpowiedź biegłego (PR #54): równość obu dat; każda inna sytuacja to „błąd” z decyzją biegłego |
+| Czy zmiana okresu zlecenia ma unieważniać wynik kontroli i decyzję (AC-75)? | Odpowiedź biegłego (PR #54): tak, jak przy zmianie kont (AC-60) |

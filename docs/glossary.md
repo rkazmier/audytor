@@ -3,6 +3,8 @@
 | Pojęcie | W kodzie | Znaczenie |
 | --- | --- | --- |
 | Zapis dziennika | `JournalEntry` | Jedna operacja w dzienniku |
+| Okres zlecenia | `engagementPeriod` | Badany okres z danych zlecenia; kontrola `file-period` porównuje z nim okres z nagłówka pliku (AC-73) |
+| Okres pliku | `header.periodStart` / `header.periodEnd` | `DataOd` i `DataDo` z nagłówka JPK; kontrola `booking-period` porównuje z nim daty księgowania |
 | Pozycja przychodu | `RevenueLine` | Wiersz zapisu na koncie przychodów; jednostka doboru próby |
 | Zbiór | `Population` | Wszystkie pozycje przychodu w badanym okresie |
 | Istotność ogólna | `overallMateriality` | Próg dla sprawozdania jako całości |
