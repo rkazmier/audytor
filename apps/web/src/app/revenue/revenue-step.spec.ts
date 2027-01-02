@@ -102,6 +102,22 @@ describe('RevenueStep', () => {
     expect(text(page)).not.toContain('Liczenie zbioru');
   });
 
+  it.each(['hold', 'fail'] as const)('AC-56: hides the result for the previous accounts while the worker is in %s mode', async (mode) => {
+    const { page, worker, check, type } = await render();
+    await check('700-1');
+    await check('730-1');
+    await type('#statement-amount', '7 236 646,34');
+    expect(text(page)).toContain('Zaliczone');
+    worker.mode = mode;
+    await check('730-1');
+    expect(page.querySelector('.reconciliation')).toBeNull();
+    expect(text(page)).not.toContain('Zaliczone');
+    expect(page.querySelector('#statement-justification')).toBeNull();
+    worker.mode = 'reply';
+    await check('730-1');
+    expect(text(page)).toContain('Zaliczone');
+  });
+
   it('AC-56: shows every account sum, the total and a zero difference as passed', async () => {
     const { page, check, type } = await render();
     await check('700-1');

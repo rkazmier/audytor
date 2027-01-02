@@ -41,6 +41,10 @@ export class RevenueStep {
   /** Historia wyników i decyzji (AC-60): nowy wynik unieważnia poprzednią decyzję. */
   private readonly history = signal(EMPTY_RECONCILIATION_HISTORY);
   protected readonly current = computed(() => currentReconciliation(this.history()));
+  /** Wynik zgodności dotyczy tego, co widać w polach: nie w trakcie liczenia, po błędzie ani przy złej kwocie. */
+  protected readonly reconciliationShown = computed(
+    () => this.revenue() !== null && !this.pending() && !this.failure() && !this.amountError(),
+  );
   protected readonly justification = signal('');
   protected readonly decisionError = signal<string | null>(null);
   protected readonly thresholdText = signal<Record<ThresholdKey, string>>({
@@ -117,15 +121,21 @@ export class RevenueStep {
       const response = await this.client.request({ type: 'reconcile-revenue', accounts, statementAmount });
       if (id !== this.request) return;
       this.pending.set(false);
-      if (response.type !== 'revenue-reconciled') return this.failure.set(true);
+      if (response.type !== 'revenue-reconciled') return this.fail();
       this.failure.set(false);
       this.revenue.set(response.revenue);
       if (amountReadable) this.history.update((h) => recordReconciliation(h, response.revenue.reconciliation));
     } catch {
       if (id !== this.request) return;
-      this.pending.set(false);
-      this.failure.set(true);
+      this.fail();
     }
+  }
+
+  /** Błąd Workera: wynik dla poprzedniego wyboru kont nie jest już aktualny. */
+  private fail(): void {
+    this.pending.set(false);
+    this.revenue.set(null);
+    this.failure.set(true);
   }
 
   protected decide(event: Event): void {
