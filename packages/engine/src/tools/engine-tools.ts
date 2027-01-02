@@ -8,6 +8,7 @@ import { EXCEL_FIELDS, type MappingProfile } from '../import-excel/mapping';
 import { importJpkKr, importJpkKrPd } from '../import-jpk/jpk-kr';
 import { KSEF_XML_VERSION, readKsefInvoice, type KsefInvoiceDocument } from '../ksef/ksef-xml';
 import { LINK_DOCUMENTS_VERSION, linkDocuments, type InvoiceRecord } from '../ksef/link-documents';
+import { COMPARISON_VERSION, compareDocuments } from '../matching/compare-documents';
 import { MATCHING_VERSION, matchDocuments, type ManualAssignment } from '../matching/match-documents';
 import { combineSamples } from '../sampling/combine';
 import { INVOICE_FIELDS, INVOICE_FIELDS_VERSION, ruleFieldExtractor, type InvoiceDocument } from '../pdf/invoice-fields';
@@ -367,6 +368,54 @@ const matchDocumentsTool: Tool = {
   },
 };
 
+const CHECK_RESULT: JsonSchema = { enum: ['passed', 'failed', 'not-checked'] };
+
+const compareDocumentsTool: Tool = {
+  name: 'compare-documents',
+  version: COMPARISON_VERSION,
+  description:
+    'Porównuje zapisy przychodów z dopasowanymi fakturami: kwota netto (suma wierszy zapisu), waluta, miesiąc i rok (data sprzedaży, a bez niej wystawienia), kontrahent i numer KSeF. Proponuje status i pokazuje każdą różnicę jako ustalenie z dowodem.',
+  inputs: matchDocumentsTool.inputs,
+  parameters: matchDocumentsTool.parameters,
+  result: {
+    type: 'object',
+    required: ['comparisons', 'statusCounts', 'documentsWithoutEntry', 'unassignedScans', 'findings'],
+    properties: {
+      comparisons: {
+        type: 'array',
+        items: {
+          type: 'object',
+          required: ['journalNo', 'documentNo', 'revenueAmount', 'documentAmount', 'document', 'rule', 'documentSha256', 'checks', 'findingIds', 'exceptionKinds', 'proposedStatus'],
+          properties: {
+            revenueAmount: { type: 'integer' },
+            documentAmount: { type: ['integer', 'null'] },
+            checks: {
+              type: 'object',
+              required: ['amount', 'currency', 'month', 'year', 'counterparty', 'ksefNumber'],
+              additionalProperties: false,
+              properties: Object.fromEntries(['amount', 'currency', 'month', 'year', 'counterparty', 'ksefNumber'].map((check) => [check, CHECK_RESULT])),
+            },
+            proposedStatus: { enum: ['match', 'difference', 'missing', 'unreadable'] },
+          },
+        },
+      },
+      statusCounts: { type: 'object', required: ['match', 'difference', 'missing', 'unreadable'] },
+      documentsWithoutEntry: { type: 'array', items: DOCUMENT_REF },
+      unassignedScans: { type: 'array', items: DOCUMENT_REF },
+      findings: { type: 'array', items: { type: 'object', required: ['id', 'exceptionKind', 'evidence', 'proposedBy'] } },
+    },
+  },
+  run: (parameters, inputs) => {
+    const { accounts, manualAssignments } = parameters as { accounts: string[]; manualAssignments: ManualAssignment[] };
+    const [ledger, documents] = inputs as unknown as readonly [
+      { readonly value: { readonly source: SourceFile; readonly entries: JournalEntry[] } },
+      { readonly value: { readonly records: InvoiceRecord[] } },
+    ];
+    const { source, entries } = ledger.value;
+    return Promise.resolve(compareDocuments({ ledger: source, entries, accounts, documents: documents.value.records, manualAssignments }));
+  },
+};
+
 const ledgerControlTool: Tool = {
   name: 'ledger-control',
   version: '1.0.0',
@@ -562,5 +611,6 @@ export function createEngineRegistry(): ToolRegistry {
   registry.register(ksefXmlTool);
   registry.register(linkDocumentsTool);
   registry.register(matchDocumentsTool);
+  registry.register(compareDocumentsTool);
   return registry;
 }

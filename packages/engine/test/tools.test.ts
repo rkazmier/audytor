@@ -71,6 +71,7 @@ describe('tool registry (SPEC-002)', () => {
       'ksef-xml',
       'link-documents',
       'match-documents',
+      'compare-documents',
     ]);
   });
 });
