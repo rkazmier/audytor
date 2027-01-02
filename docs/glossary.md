@@ -16,6 +16,10 @@
 | Mapowanie do sprawozdania | `statementMapping` | Przypisanie kont do pozycji sprawozdania; poza etapem 1. To nie jest mapowanie kolumn Excela (AC-8) |
 | Ustalenie | `Finding` | Propozycja wyjątku z dowodem; nie jest decyzją |
 | Dowód | `Evidence` | Wskazanie zapisu, pola dokumentu lub uruchomienia narzędzia |
+| Rodzaj wyjątku | `ExceptionKind` | Kwota / Inny miesiąc / Inny rok / Brak dokumentu / Nieczytelny / Zapis podwójny / Kontrahent / Numer dokumentu / Numer KSeF / Brak zapisu = `amount` / `other-month` / `other-year` / `missing-document` / `unreadable` / `duplicate-entry` / `counterparty` / `document-number` / `ksef-number` / `missing-entry` |
+| Kwota wpływu | `effect` | Proponowana w ustaleniu kwota wpływu na przychody; pusta (`null`) przy sygnale rozgraniczenia (AC-71). Nie jest zniekształceniem, dopóki nie zatwierdzi jej `Decision` |
+| Autor propozycji | `Proposer` | Reguła, agent albo biegły, z nazwą i wersją |
+| Identyfikator ustalenia | `findingId` | `obszar:rodzaj:przedmiot`, np. `revenue:amount:4/SP/02/2026`; ten sam przy każdym uruchomieniu |
 | Wpis dziennika wykonań | `RunRecord` | Jedno uruchomienie narzędzia silnika |
 | Zniekształcenie | `misstatement` | Zatwierdzony wpływ błędu na przychody roku; plus = zawyżenie |
 | Kwota niewyjaśniona | `unexplained` | Brak dowodu przed zamknięciem testu; przy zamknięciu procedura alternatywna albo zniekształcenie w pełnej kwocie (AC-66) |

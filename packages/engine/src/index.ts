@@ -4,6 +4,7 @@ export * from './import-excel';
 export * from './control';
 export * from './sampling';
 export * from './pdf';
+export * from './findings';
 export * from './tools';
 export { ENGINE_VERSION, handleRequest } from './protocol';
 export type { EngineRequest, EngineResponse, ErrorResponse, PingRequest, PongResponse } from './protocol';

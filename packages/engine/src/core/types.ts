@@ -121,10 +121,17 @@ export interface Comparison {
 
 export type DecisionKind = 'approved' | 'to-clarify' | 'rejected';
 
-/** Decyzja biegłego. Osobę i czas przekazuje interfejs; silnik ich nie odczytuje. */
+/**
+ * Decyzja biegłego; jedyne miejsce zatwierdzenia ustalenia (AC-43). Osobę i czas przekazuje interfejs;
+ * silnik ich nie odczytuje. Pełny zakres pól (AC-72) dochodzi w zadaniu decyzji.
+ */
 export interface Decision {
   readonly revenueLineKey: string;
+  /** Identyfikator ustalenia (`Finding.id`); `null` dla pozycji bez ustalenia. */
+  readonly findingId: string | null;
   readonly kind: DecisionKind;
+  /** Kwota zniekształcenia wpisana przez biegłego; `null`, gdy jej nie wpisano. */
+  readonly misstatement: Gr | null;
   readonly by: string;
   readonly at: string;
   readonly comment: string;
