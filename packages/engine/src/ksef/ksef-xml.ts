@@ -12,7 +12,7 @@ import type { DocumentField } from '../core/types';
 import type { InvoiceDocument, InvoiceFields } from '../pdf/invoice-fields';
 
 /** Wersja odczytu; zmiana reguł wymaga jej podbicia (ADR-0002). */
-export const KSEF_XML_VERSION = '1.0.0';
+export const KSEF_XML_VERSION = '1.1.0';
 export const FA3_NAMESPACE = 'http://crd.gov.pl/wzor/2025/06/25/13775/';
 export const FA3_SYSTEM_CODE = 'FA (3)';
 export const NOT_CONFIRMED_IN_KSEF = 'Pliku nie potwierdzono w KSeF';
@@ -221,7 +221,8 @@ function invoiceFields(root: XmlElement): Omit<InvoiceFields, 'ksefNumber'> {
     number: textField(childOf(fa, 'P_2'), 'P_2', (raw) => raw),
     issueDate: textField(childOf(fa, 'P_1'), 'P_1', isoDate),
     saleDate: saleDate(fa),
-    buyerTaxId: buyerTaxId(root),
+    buyerTaxId: partyTaxId(root, 'Podmiot2', 'nabywcy'),
+    sellerTaxId: partyTaxId(root, 'Podmiot1', 'sprzedawcy'),
     currency,
     netAmountPln,
     netAmountForeign,
@@ -318,18 +319,18 @@ function saleDate(fa: XmlElement | null): DocumentField<IsoDate> {
   return value === null ? missing(rule, `Daty „${values[0]}” w P_6A nie da się odczytać.`) : found(value, elements, values[0]!, rule);
 }
 
-/** Numer podatkowy nabywcy (`Podmiot2`): NIP, numer VAT UE bez prefiksu kraju (jak w JPK) albo inny identyfikator. */
-function buyerTaxId(root: XmlElement): DocumentField<string> {
-  const ids = childOf(root, 'Podmiot2', 'DaneIdentyfikacyjne');
+/** Numer podatkowy nabywcy (`Podmiot2`) albo sprzedawcy (`Podmiot1`): NIP, numer VAT UE bez prefiksu kraju (jak w JPK) albo inny identyfikator. */
+function partyTaxId(root: XmlElement, party: 'Podmiot1' | 'Podmiot2', whose: string): DocumentField<string> {
+  const ids = childOf(root, party, 'DaneIdentyfikacyjne');
   for (const name of ['NIP', 'NrVatUE', 'NrID']) {
     const element = childOf(ids, name);
     if (element === null) continue;
     const prefix = name === 'NrVatUE' ? (childOf(ids, 'KodUE')?.text.trim() ?? '') : '';
     const raw = textOf(element);
-    if (raw === '') return missing(`element ${name}`, `Element ${name} nabywcy jest pusty.`);
-    return found(raw.replace(/[\s-]/g, ''), [element], `${prefix}${raw}`, `element ${name} nabywcy`);
+    if (raw === '') return missing(`element ${name}`, `Element ${name} ${whose} jest pusty.`);
+    return found(raw.replace(/[\s-]/g, ''), [element], `${prefix}${raw}`, `element ${name} ${whose}`);
   }
-  return missing('element NIP nabywcy', 'Nabywca nie ma numeru podatkowego w pliku (NIP, NrVatUE, NrID).');
+  return missing(`element NIP ${whose}`, `Brak numeru podatkowego ${whose} w pliku (NIP, NrVatUE, NrID).`);
 }
 
 function correctedNumber(fa: XmlElement | null): DocumentField<string> {

@@ -4,9 +4,10 @@ import type { JournalEntry } from '../core/types';
 import { importExcel } from '../import-excel/import-excel';
 import { EXCEL_FIELDS, type MappingProfile } from '../import-excel/mapping';
 import { importJpkKr, importJpkKrPd } from '../import-jpk/jpk-kr';
-import { KSEF_XML_VERSION, readKsefInvoice } from '../ksef/ksef-xml';
+import { KSEF_XML_VERSION, readKsefInvoice, type KsefInvoiceDocument } from '../ksef/ksef-xml';
+import { LINK_DOCUMENTS_VERSION, linkDocuments } from '../ksef/link-documents';
 import { combineSamples } from '../sampling/combine';
-import { INVOICE_FIELDS, INVOICE_FIELDS_VERSION, ruleFieldExtractor } from '../pdf/invoice-fields';
+import { INVOICE_FIELDS, INVOICE_FIELDS_VERSION, ruleFieldExtractor, type InvoiceDocument } from '../pdf/invoice-fields';
 import { PDF_TEXT_VERSION, readPdfText, type PdfText } from '../pdf/pdf-text';
 import { buildPopulation } from '../sampling/population';
 import type { SampleMethod, SampleMethodName } from '../sampling/sampling';
@@ -192,7 +193,7 @@ const invoiceFieldsTool: Tool = {
   name: 'invoice-fields',
   version: INVOICE_FIELDS_VERSION,
   description:
-    'Odczytuje pola faktury z tekstu PDF regułami (etykiety): numer, daty, NIP nabywcy, walutę, kwoty netto, numer KSeF i numer faktury korygowanej. Pole niepewne zostaje puste z powodem.',
+    'Odczytuje pola faktury z tekstu PDF regułami (etykiety): numer, daty, NIP nabywcy i sprzedawcy, walutę, kwoty netto, numer KSeF i numer faktury korygowanej. Pole niepewne zostaje puste z powodem.',
   inputs: [
     {
       kind: 'data',
@@ -222,7 +223,7 @@ const ksefXmlTool: Tool = {
   name: 'ksef-xml',
   version: KSEF_XML_VERSION,
   description:
-    'Czyta fakturę XML FA(3) z pliku (bez połączenia z KSeF): numer, daty, NIP nabywcy, walutę, kwoty netto, numer faktury korygowanej; numer KSeF z nazwy pliku.',
+    'Czyta fakturę XML FA(3) z pliku (bez połączenia z KSeF): numer, daty, NIP nabywcy i sprzedawcy, walutę, kwoty netto, numer faktury korygowanej; numer KSeF z nazwy pliku.',
   inputs: [{ kind: 'file', description: 'Plik XML faktury FA(3)' }],
   parameters: NO_PARAMETERS,
   result: {
@@ -250,6 +251,42 @@ const ksefXmlTool: Tool = {
   run: async (_parameters, inputs) => {
     const file = fileOf(inputs);
     return readKsefInvoice(await readAll(file), { fileName: file.name });
+  },
+};
+
+const DOCUMENT_LIST: JsonSchema = { type: 'array', items: { type: 'object', required: ['file', 'readable', 'fields'] } };
+
+const linkDocumentsTool: Tool = {
+  name: 'link-documents',
+  version: LINK_DOCUMENTS_VERSION,
+  description:
+    'Łączy plik XML z KSeF i PDF tej samej faktury: ten sam numer KSeF, a bez niego ten sam numer faktury i NIP sprzedawcy. Wartości z XML; różnice między plikami i duplikaty są pokazane.',
+  inputs: [
+    { kind: 'data', description: 'Faktury XML (wyniki narzędzia ksef-xml)', schema: DOCUMENT_LIST },
+    { kind: 'data', description: 'Faktury PDF (wyniki narzędzia invoice-fields)', schema: DOCUMENT_LIST },
+  ],
+  parameters: NO_PARAMETERS,
+  result: {
+    type: 'object',
+    required: ['records', 'duplicates'],
+    properties: {
+      records: {
+        type: 'array',
+        items: { type: 'object', required: ['file', 'files', 'readable', 'fields', 'linkedBy', 'differences', 'notes'] },
+      },
+      duplicates: {
+        type: 'array',
+        items: {
+          type: 'object',
+          required: ['rule', 'kind', 'value', 'files'],
+          properties: { rule: { enum: ['sha256', 'ksef-number', 'number-and-seller'] }, kind: { enum: ['ksef-xml', 'pdf'] } },
+        },
+      },
+    },
+  },
+  run: (_parameters, inputs) => {
+    const [xmls, pdfs] = inputs as unknown as readonly [{ readonly value: KsefInvoiceDocument[] }, { readonly value: InvoiceDocument[] }];
+    return Promise.resolve(ok(linkDocuments(xmls.value, pdfs.value)));
   },
 };
 
@@ -392,5 +429,6 @@ export function createEngineRegistry(): ToolRegistry {
   registry.register(pdfTextTool);
   registry.register(invoiceFieldsTool);
   registry.register(ksefXmlTool);
+  registry.register(linkDocumentsTool);
   return registry;
 }

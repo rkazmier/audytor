@@ -11,13 +11,14 @@ import type { Document, DocumentField, FieldPosition } from '../core/types';
 import type { PdfText, TextLine } from './pdf-text';
 
 /** Wersja reguł; zmiana słownika etykiet albo reguł wymaga jej podbicia (ADR-0002). */
-export const INVOICE_FIELDS_VERSION = '1.0.0';
+export const INVOICE_FIELDS_VERSION = '1.1.0';
 
 export const INVOICE_FIELDS = [
   'number',
   'issueDate',
   'saleDate',
   'buyerTaxId',
+  'sellerTaxId',
   'currency',
   'netAmountPln',
   'netAmountForeign',
@@ -32,6 +33,8 @@ export type InvoiceFields = {
   readonly saleDate: DocumentField<IsoDate>;
   /** Numer podatkowy nabywcy bez prefiksu kraju (`DE999000111` → `999000111`, jak w JPK i KSeF); zapis z prefiksem w `rawText`. */
   readonly buyerTaxId: DocumentField<string>;
+  /** Numer podatkowy sprzedawcy; łączy XML i PDF bez numeru KSeF (AC-53). */
+  readonly sellerTaxId: DocumentField<string>;
   readonly currency: DocumentField<string>;
   /** Kwota netto w PLN: razem netto faktury w PLN albo wartość w PLN podana na fakturze w walucie obcej. Bez przeliczania. */
   readonly netAmountPln: DocumentField<Gr>;
@@ -120,6 +123,7 @@ const FIELD_KIND: Readonly<Record<InvoiceFieldName, Kind>> = {
   issueDate: 'date',
   saleDate: 'date',
   buyerTaxId: 'taxId',
+  sellerTaxId: 'taxId',
   currency: 'currency',
   netAmountPln: 'amount',
   netAmountForeign: 'amount',
@@ -199,7 +203,8 @@ export function extractInvoiceFields(text: PdfText): InvoiceDocument {
     number: resolve(of('number'), 'number'),
     issueDate: resolve(of('issueDate'), 'issueDate'),
     saleDate: resolve(of('saleDate'), 'saleDate'),
-    buyerTaxId: buyerTaxId(located),
+    buyerTaxId: partyTaxId(located, 'buyer'),
+    sellerTaxId: partyTaxId(located, 'seller'),
     currency,
     netAmountPln,
     netAmountForeign,
@@ -303,12 +308,13 @@ function currencyOf(located: readonly Located[]): Found {
 }
 
 /**
- * Nabywca: numer podatkowy w kolumnie nagłówka „Nabywca”, pierwszy pod nim. Kolumna sięga do następnego nagłówka
- * po prawej w tym samym wierszu. Bez nagłówka nie wiadomo, który numer jest nabywcy: pole zostaje puste.
+ * Nabywca albo sprzedawca: numer podatkowy w kolumnie nagłówka („Nabywca”, „Sprzedawca”), pierwszy pod nim. Kolumna
+ * sięga do następnego nagłówka po prawej w tym samym wierszu. Bez nagłówka nie wiadomo, czyj to numer: pole zostaje puste.
  */
-function buyerTaxId(located: readonly Located[]): DocumentField<string> {
-  const headers = located.filter((item) => item.occurrence.kind === 'buyer');
-  if (headers.length === 0) return missing('NIP nabywcy', 'Nie znaleziono nagłówka „Nabywca”, więc nie wiadomo, który numer podatkowy należy do nabywcy.');
+function partyTaxId(located: readonly Located[], party: 'buyer' | 'seller'): DocumentField<string> {
+  const [header0, whose] = party === 'buyer' ? ['Nabywca', 'nabywcy'] : ['Sprzedawca', 'sprzedawcy'];
+  const headers = located.filter((item) => item.occurrence.kind === party);
+  if (headers.length === 0) return missing(`NIP ${whose}`, `Nie znaleziono nagłówka „${header0}”, więc nie wiadomo, który numer podatkowy należy do ${whose}.`);
   const x = (item: Located): number => spanBox(item.line, item.occurrence.start, item.occurrence.end).x;
   const chosen: Located[] = [];
   for (const header of headers) {
@@ -322,8 +328,8 @@ function buyerTaxId(located: readonly Located[]): DocumentField<string> {
     const first = inColumn.find((item) => item.occurrence.kind === 'taxId' || isHeader(item));
     if (first?.occurrence.kind === 'taxId') chosen.push(first);
   }
-  const found = valuesOf(chosen, 'taxId', (item) => `kolumna „Nabywca”, etykieta „${item.occurrence.label}”`);
-  return resolve(found, 'taxId', 'Pod nagłówkiem „Nabywca” nie znaleziono numeru podatkowego.') as DocumentField<string>;
+  const found = valuesOf(chosen, 'taxId', (item) => `kolumna „${header0}”, etykieta „${item.occurrence.label}”`);
+  return resolve(found, 'taxId', `Pod nagłówkiem „${header0}” nie znaleziono numeru podatkowego.`) as DocumentField<string>;
 }
 
 function isHeader(item: Located): boolean {

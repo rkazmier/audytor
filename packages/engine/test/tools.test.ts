@@ -68,6 +68,7 @@ describe('tool registry (SPEC-002)', () => {
       'pdf-text',
       'invoice-fields',
       'ksef-xml',
+      'link-documents',
     ]);
   });
 });
